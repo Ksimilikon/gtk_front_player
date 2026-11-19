@@ -1,7 +1,7 @@
 // library sync with another device (like the TUI's `sync` module): the
 // protocol, pairing and encryption live in the core (`con_*`, `sync_*`); the
 // worker thread only carries bytes over a transport and writes received
-// files. Transports: TCP (wait / connect by address) and USB through ADB port
+// files. Transports: TCP (wait / connect by address) and USB through AOA or ADB port
 // forwarding. The side that listens is the host.
 #pragma once
 
@@ -19,7 +19,7 @@ namespace dp {
 inline constexpr uint16_t kSyncPort = 47800;
 
 struct SyncTarget {
-    enum Kind { TcpListen, TcpConnect, AdbConnect, AdbListen } kind = TcpListen;
+    enum Kind { TcpListen, TcpConnect, AdbConnect, AdbListen, Accessory } kind = TcpListen;
     uint16_t port = kSyncPort;
     std::string address;  // TcpConnect: host[:port]
 };

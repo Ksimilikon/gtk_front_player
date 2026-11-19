@@ -8,7 +8,7 @@ MAINTAINER="${MAINTAINER:-ksimilikon <ksimilikon@users.noreply.github.com>}"
 apt-get update
 apt-get install -y --no-install-recommends \
     build-essential meson ninja-build pkg-config dpkg-dev file curl ca-certificates \
-    libgtkmm-4.0-dev libasound2-dev libfontconfig-dev libgdk-pixbuf-2.0-dev libpango1.0-dev
+    libusb-1.0-0-dev libgtkmm-4.0-dev libasound2-dev libfontconfig-dev libgdk-pixbuf-2.0-dev libpango1.0-dev
 
 # the core needs a recent Rust (edition 2024): rustup instead of the distro's.
 curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
@@ -60,7 +60,7 @@ Homepage: https://github.com/ksimilikon/gtk_front_player
 Description: offline music player with sync between devices
  A GTK 4 desktop frontend for the rs_dream_player core: playlists, a play
  queue, tag and cover editing, import / export of .dplr packets, sync with
- other devices (TCP, USB through adb), core mods, MPRIS integration.
+ other devices (TCP, USB through AOA or adb), core mods, MPRIS integration.
  .
  This project is created entirely with AI.
 EOF

@@ -45,12 +45,14 @@ SyncTab::SyncTab() {
         std::vector<Glib::ustring>{tr("sync.mode_sync"), tr("sync.mode_receive"), tr("sync.mode_send")});
     left->append(*labeled(tr("sync.mode"), *mode_));
     transport_ = Gtk::make_managed<Gtk::DropDown>(std::vector<Glib::ustring>{
-        tr("sync.tr_listen"), tr("sync.tr_connect"), tr("sync.tr_adb_connect"), tr("sync.tr_adb_listen")});
+        tr("sync.tr_listen"), tr("sync.tr_connect"), tr("sync.tr_adb_connect"), tr("sync.tr_adb_listen"),
+        tr("sync.tr_accessory")});
     left->append(*labeled(tr("sync.transport"), *transport_));
     port_.set_range(1, 65535);
     port_.set_increments(1, 100);
     port_.set_value(Settings::get().number(key::sync_port, kSyncPort));
-    left->append(*labeled(tr("sync.port"), port_));
+    port_row_ = labeled(tr("sync.port"), port_);
+    left->append(*port_row_);
     address_.set_placeholder_text("192.168.1.5[:47800]");
     address_.set_text(Settings::get().str(key::sync_address));
     address_row_ = labeled(tr("sync.address"), address_);
@@ -101,6 +103,7 @@ SyncTab::SyncTab() {
 
 void SyncTab::update_controls() {
     const bool running = worker_ && worker_->running();
+    port_row_->set_visible(transport_->get_selected() != SyncTarget::Accessory);
     address_row_->set_visible(transport_->get_selected() == 1);
     force_.set_visible(mode_->get_selected() == 1);
     start_->set_sensitive(!running);

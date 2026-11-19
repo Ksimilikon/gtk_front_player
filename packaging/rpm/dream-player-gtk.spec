@@ -18,6 +18,7 @@ BuildRequires:  ninja-build
 BuildRequires:  gcc-c++
 BuildRequires:  cargo
 BuildRequires:  rust
+BuildRequires:  pkgconfig(libusb-1.0)
 BuildRequires:  pkgconfig(gtkmm-4.0)
 BuildRequires:  pkgconfig(alsa)
 BuildRequires:  pkgconfig(fontconfig)
@@ -30,7 +31,7 @@ Recommends:     android-tools
 %description
 A GTK 4 desktop frontend for the rs_dream_player core: playlists, a play
 queue, tag and cover editing, import / export of .dplr packets, sync with
-other devices (TCP, USB through adb), core mods, MPRIS integration.
+other devices (TCP, USB through AOA or adb), core mods, MPRIS integration.
 
 This project is created entirely with AI.
 

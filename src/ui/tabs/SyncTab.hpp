@@ -1,5 +1,5 @@
 // sync between devices: two-way sync, receive or send, over TCP (local
-// network) or USB through ADB; the paired devices.
+// network) or USB through AOA or ADB; the paired devices.
 #pragma once
 
 #include <gtkmm/button.h>
@@ -35,6 +35,7 @@ private:
     Gtk::DropDown* mode_ = nullptr;
     Gtk::DropDown* transport_ = nullptr;
     Gtk::SpinButton port_;
+    Gtk::Box* port_row_ = nullptr;
     Gtk::Entry address_;
     Gtk::Box* address_row_ = nullptr;
     Gtk::CheckButton force_;

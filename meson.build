@@ -8,6 +8,7 @@ app_id = 'dev.dreamplayer.gtk'
 
 gtkmm = dependency('gtkmm-4.0', version : '>= 4.10')
 giomm = dependency('giomm-2.68')
+usb = dependency('libusb-1.0')
 threads = dependency('threads')
 pixbuf = dependency('gdk-pixbuf-2.0')
 fontconfig = dependency('fontconfig')
@@ -65,6 +66,7 @@ sources = files(
   'src/core/Covers.cpp',
   'src/core/Mods.cpp',
   'src/core/SyncWorker.cpp',
+  'src/core/UsbAccessory.cpp',
   'src/core/Exchange.cpp',
   'src/dbus/Mpris.cpp',
   'src/i18n/I18n.cpp',
@@ -105,7 +107,7 @@ sources = files(
 
 executable('dream_player_gtk', sources, core_lib,
   include_directories : include_directories('src', '.'),
-  dependencies : [gtkmm, giomm, pixbuf, fontconfig, pangoft, threads],
+  dependencies : [gtkmm, giomm, pixbuf, fontconfig, pangoft, usb, threads],
   link_with : core_lib,
   build_rpath : '$ORIGIN',  # the core lies next to the binary in the build dir
   install_rpath : private_libdir,
