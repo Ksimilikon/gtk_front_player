@@ -19,7 +19,9 @@ void Log::add(Level level, const std::string& source, const std::string& text) {
     {
         std::lock_guard lock(mu_);
         entries_.push_back(e);
-        if (entries_.size() > kMax) entries_.pop_front();
+        if (entries_.size() > kMax) {
+            entries_.pop_front();
+        }
     }
     post([this, e] { added_.emit(e); });
 }

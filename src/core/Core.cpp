@@ -1,5 +1,7 @@
 #include "core/Core.hpp"
 
+#include <fmt/format.h>
+
 #include "i18n/I18n.hpp"
 #include "util/Format.hpp"
 
@@ -12,17 +14,24 @@ std::string Track::artists_text() const {
 }
 
 std::string Track::display_title() const {
-    if (!title.empty()) return title;
-    if (!path.empty()) return std::filesystem::path(path).stem().string();
+    if (!title.empty()) {
+        return title;
+    }
+    if (!path.empty()) {
+        return std::filesystem::path(path).stem().string();
+    }
     return tr("track.untitled");
 }
 
 std::string status_text(Domain d, uint32_t code) {
     static const char* prefixes[] = {"init", "idx", "engine", "cdc", "con", "sync", "mod"};
-    const std::string key = std::string("status.") + prefixes[static_cast<int>(d)] + "." + std::to_string(code);
+    const auto* prefix = prefixes[static_cast<int>(d)];
+    const std::string key = ::fmt::format("status.{}.{}", prefix, code);
     const std::string& text = tr(key);
-    if (text != key) return text;
-    return tr("status.unknown", {prefixes[static_cast<int>(d)], std::to_string(code)});
+    if (text != key) {
+        return text;
+    }
+    return tr("status.unknown", {prefix, std::to_string(code)});
 }
 
 uint32_t init(const Dirs& d) {
@@ -30,28 +39,39 @@ uint32_t init(const Dirs& d) {
     return ::init(d.cache.c_str(), d.config.c_str(), d.data.c_str(), d.music.c_str(), true);
 }
 
-const Dirs& dirs() { return g_dirs; }
-
-std::string take_string(char* s) {
-    if (!s) return {};
-    std::string out = s;
-    idx_free_string(s);
-    return out;
+const Dirs& dirs() {
+    return g_dirs;
 }
 
-std::string str(const char* s) { return s ? std::string(s) : std::string(); }
+std::string take_string(char* s) {
+    if (!s) {
+        return {};
+    }
+    const FfiGuard guard(s, idx_free_string);
+    return s;
+}
+
+std::string str(const char* s) {
+    return s ? std::string(s) : std::string();
+}
 
 std::vector<std::string> take_strings(FFIStringList list, void (*free_fn)(FFIStringList)) {
+    const FfiGuard guard(list, free_fn);
     std::vector<std::string> out;
-    for (size_t i = 0; i < list.len; ++i) out.push_back(str(list.ptr[i]));
-    free_fn(list);
+    out.reserve(list.len);
+    for (size_t i = 0; i < list.len; ++i) {
+        out.push_back(str(list.ptr[i]));
+    }
     return out;
 }
 
 static std::vector<std::string> strings(char** p, size_t n) {
     std::vector<std::string> out;
-    for (size_t i = 0; i < n; ++i)
-        if (p[i]) out.emplace_back(p[i]);
+    for (size_t i = 0; i < n; ++i) {
+        if (p[i]) {
+            out.emplace_back(p[i]);
+        }
+    }
     return out;
 }
 
@@ -80,29 +100,38 @@ Track to_track(const FFITrackMetadata& m) {
 
 CStrings::CStrings(const std::vector<std::string>& v) {
     ptrs_.reserve(v.size());
-    for (const auto& s : v) ptrs_.push_back(s.c_str());
+    for (const auto& s : v) {
+        ptrs_.push_back(s.c_str());
+    }
 }
 
 std::optional<Track> fetch_track(int64_t id) {
     FFITrackMetadata m{};
-    if (idx_get_track(id, nullptr, &m) != 0) return std::nullopt;
-    Track t = to_track(m);
-    idx_free_track_metadata(m);
-    return t;
+    if (idx_get_track(id, nullptr, &m) != 0) {
+        return std::nullopt;
+    }
+    const FfiGuard guard(m, idx_free_track_metadata);
+    return to_track(m);
 }
 
 std::vector<std::string> output_devices() {
     FFIStringList list{};
-    if (engine_get_output_devices(&list) != 0) return {};
+    if (engine_get_output_devices(&list) != 0) {
+        return {};
+    }
     return take_strings(list, engine_free_output_devices);
 }
 
 std::string output_device() {
     char* s = nullptr;
-    if (engine_get_output_device(&s) != 0) return {};
+    if (engine_get_output_device(&s) != 0) {
+        return {};
+    }
     return take_string(s);
 }
 
-std::string last_panic() { return take_string(core_last_panic()); }
+std::string last_panic() {
+    return take_string(core_last_panic());
+}
 
 }  // namespace dp::core

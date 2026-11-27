@@ -11,7 +11,9 @@ namespace dp::ui {
 
 TrackRow::TrackRow(const core::Track& t, int number, bool show_album) : id_(t.id), number_(number) {
     add_css_class("track-row");
-    if (t.invalid) add_css_class("invalid");
+    if (t.invalid) {
+        add_css_class("invalid");
+    }
     num_.set_text(number > 0 ? std::to_string(number) : "");
     num_.add_css_class("track-num");
     num_.set_size_request(32, -1);
@@ -29,7 +31,9 @@ TrackRow::TrackRow(const core::Track& t, int number, bool show_album) : id_(t.id
         dot->set_content_height(10);
         dot->set_valign(Gtk::Align::CENTER);
         Gdk::RGBA rgba;
-        if (!rgba.set(t.color)) rgba.set("#888888");
+        if (!rgba.set(t.color)) {
+            rgba.set("#888888");
+        }
         dot->set_draw_func([rgba](const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) {
             cr->rectangle(0, 0, w, h);  // square, like everything else
             cr->set_source_rgba(rgba.get_red(), rgba.get_green(), rgba.get_blue(), 1.0);

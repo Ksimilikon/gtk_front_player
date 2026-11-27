@@ -13,10 +13,11 @@ threads = dependency('threads')
 pixbuf = dependency('gdk-pixbuf-2.0')
 fontconfig = dependency('fontconfig')
 pangoft = dependency('pangoft2')
+fmt = dependency('fmt')
 
 # ─── the core (rs_dream_player) ───────────────────────────────────────────────
 # built by cargo as a cdylib with the mod system enabled; the C ABI is
-# declared in src/core/ffi.h.
+# declared in headers/core/ffi.h.
 core_dir = get_option('core_dir')
 if not core_dir.startswith('/')
   core_dir = meson.project_source_root() / core_dir
@@ -75,6 +76,7 @@ sources = files(
   'src/util/Paths.cpp',
   'src/util/Settings.cpp',
   'src/util/Format.cpp',
+  'src/util/MainThread.cpp',
   'src/ui/MainWindow.cpp',
   'src/ui/TabHost.cpp',
   'src/ui/Menus.cpp',
@@ -106,8 +108,8 @@ sources = files(
 )
 
 executable('dream_player_gtk', sources, core_lib,
-  include_directories : include_directories('src', '.'),
-  dependencies : [gtkmm, giomm, pixbuf, fontconfig, pangoft, usb, threads],
+  include_directories : include_directories('headers', '.'),
+  dependencies : [gtkmm, giomm, pixbuf, fontconfig, pangoft, usb, threads, fmt],
   link_with : core_lib,
   build_rpath : '$ORIGIN',  # the core lies next to the binary in the build dir
   install_rpath : private_libdir,

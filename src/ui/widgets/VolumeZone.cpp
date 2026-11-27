@@ -53,7 +53,9 @@ VolumeZone::VolumeZone() {
 
 void VolumeZone::set_from_x(double x) {
     const int w = get_width();
-    if (w <= 0) return;
+    if (w <= 0) {
+        return;
+    }
     // snap to whole percents.
     Player::get().set_volume(std::round(std::clamp(x / w, 0.0, 1.0) * 100) / 100);
     queue_draw();
@@ -80,13 +82,15 @@ void VolumeZone::on_draw(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) 
     const bool active = hover_ || dragging_;
 
     // the level: a faint fill and a bright bottom line up to it; ticks every 10%.
-    cr->set_source_rgba(accent.get_red(), accent.get_green(), accent.get_blue(), active ? 0.14 : 0.07);
+    cr->set_source_rgba(accent.get_red(), accent.get_green(), accent.get_blue(),
+                        active ? 0.14 : 0.07);
     cr->rectangle(0, 0, w * v, h);
     cr->fill();
     cr->set_source_rgba(border.get_red(), border.get_green(), border.get_blue(), 1.0);
     cr->rectangle(0, h - 2, w, 2);
     cr->fill();
-    cr->set_source_rgba(accent.get_red(), accent.get_green(), accent.get_blue(), active ? 1.0 : 0.6);
+    cr->set_source_rgba(accent.get_red(), accent.get_green(), accent.get_blue(),
+                        active ? 1.0 : 0.6);
     cr->rectangle(0, h - 2, w * v, 2);
     cr->fill();
     for (int i = 1; i < 10; ++i) {
@@ -99,14 +103,17 @@ void VolumeZone::on_draw(const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) 
     std::string text;
     Gdk::RGBA color;
     if (active) {
-        text = tr("controls.volume_value", {std::to_string(static_cast<int>(std::lround(v * 100)))});
+        text =
+            tr("controls.volume_value", {std::to_string(static_cast<int>(std::lround(v * 100)))});
         color = accent;
     } else if (!status_.empty()) {
         text = status_;
         static const char* tokens[] = {"text", "accent", "warning", "error"};
         color = Theme::get().color(tokens[static_cast<int>(level_)]);
     }
-    if (text.empty()) return;
+    if (text.empty()) {
+        return;
+    }
     auto layout = create_pango_layout(text);
     layout->set_ellipsize(Pango::EllipsizeMode::END);
     layout->set_width((w - 16) * PANGO_SCALE);

@@ -10,7 +10,7 @@ arch=('x86_64' 'aarch64')
 url="https://github.com/ksimilikon/gtk_front_player"
 license=('GPL-3.0-or-later' 'MPL-2.0' 'OFL-1.1')
 depends=('gtkmm-4.0' 'gtk4' 'glib2' 'pango' 'gdk-pixbuf2' 'fontconfig' 'alsa-lib' 'libusb' 'hicolor-icon-theme'
-         'gcc-libs' 'glibc')
+         'gcc-libs' 'glibc' 'fmt')
 makedepends=('meson' 'ninja' 'cargo' 'pkgconf')
 optdepends=('android-tools: sync with a phone over USB (adb)')
 options=('!lto' '!debug')

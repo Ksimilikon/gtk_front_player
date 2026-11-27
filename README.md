@@ -78,7 +78,7 @@ VID:PID телефона и для режима аксессуара Google (`18
 
 ## Сборка
 
-Нужно: `meson` ≥ 1.1, `ninja`, компилятор C++20, `gtkmm-4.0` (≥ 4.10), `libusb-1.0`, Rust (`cargo`),
+Нужно: `meson` ≥ 1.1, `ninja`, компилятор C++20, `gtkmm-4.0` (≥ 4.10), `libusb-1.0`, `fmt`, Rust (`cargo`),
 исходники ядра рядом: `../rs_dream_player`.
 
 ```sh
@@ -123,6 +123,7 @@ packaging/build.sh arch       # или выборочно
 | библиотека, ключи устройства, конфиг ядра | `music_db.sqlite`, `keys`, `config.toml` в папке приложения |
 | моды (класть `.so` сюда) | `~/.config/dream_player/mods/` |
 | настройки GTK-фронтенда | `~/.config/dream_player/gtk.conf` |
+| блокировка экземпляра GTK для каталога медиатеки | `~/.config/dream_player/gtk.lock` |
 | временные файлы (обложка для MPRIS) | `~/.cache/dream_player/` |
 | ресурсы (языки, темы, лицензии) | `data/` в исходниках или `<prefix>/share/dream_player_gtk/` |
 
@@ -155,19 +156,20 @@ tty, с кириллицей), по умолчанию; или системны�
 
 ```
 src/
-  core/     ffi.h (C ABI ядра), обёртки: Library, Player (очередь), Covers, Mods,
+  core/     обёртки: Library, Player (очередь), Covers, Mods,
             Exchange (импорт/экспорт), SyncWorker (транспорт синхронизации)
   dbus/     MPRIS
   i18n/     локализация из текстовых файлов
   theme/    темы из текстовых файлов
   ui/       MainWindow, TabHost (механизм вкладок), Menus, widgets/, tabs/
   util/     Log, Settings, Paths, Format, MainThread
+headers/    заголовки по модулям, в том числе core/ffi.h (C ABI ядра)
 data/       lang/, themes/, лицензии, .desktop
 ```
 
 ## Известные ограничения
 
-- C ABI ядра в бете: `src/core/ffi.h` написан вручную по исходникам `api/` и
+- C ABI ядра в бете: `headers/core/ffi.h` написан вручную по исходникам `api/` и
   `mod_sys/` и должен обновляться вместе с ядром.
 - Некоторые вызовы ядра (индексация, упаковка, импорт) держат его блокировку долго —
   на это время опрос позиции плеера приостанавливается.

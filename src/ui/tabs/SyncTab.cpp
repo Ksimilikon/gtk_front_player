@@ -18,7 +18,9 @@ namespace dp::ui {
 
 using core::Domain;
 
-std::string SyncTab::title() const { return tr("page.sync"); }
+std::string SyncTab::title() const {
+    return tr("page.sync");
+}
 
 static Gtk::Box* labeled(const std::string& name, Gtk::Widget& w) {
     auto* box = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 12);
@@ -41,12 +43,12 @@ SyncTab::SyncTab() {
     const std::string fp = device_fingerprint();
     left->append(*info_row(tr("sync.this_device_label"), fp.empty() ? "—" : fp, true));
 
-    mode_ = Gtk::make_managed<Gtk::DropDown>(
-        std::vector<Glib::ustring>{tr("sync.mode_sync"), tr("sync.mode_receive"), tr("sync.mode_send")});
+    mode_ = Gtk::make_managed<Gtk::DropDown>(std::vector<Glib::ustring>{
+        tr("sync.mode_sync"), tr("sync.mode_receive"), tr("sync.mode_send")});
     left->append(*labeled(tr("sync.mode"), *mode_));
     transport_ = Gtk::make_managed<Gtk::DropDown>(std::vector<Glib::ustring>{
-        tr("sync.tr_listen"), tr("sync.tr_connect"), tr("sync.tr_adb_connect"), tr("sync.tr_adb_listen"),
-        tr("sync.tr_accessory")});
+        tr("sync.tr_listen"), tr("sync.tr_connect"), tr("sync.tr_adb_connect"),
+        tr("sync.tr_adb_listen"), tr("sync.tr_accessory")});
     left->append(*labeled(tr("sync.transport"), *transport_));
     port_.set_range(1, 65535);
     port_.set_increments(1, 100);
@@ -67,7 +69,9 @@ SyncTab::SyncTab() {
     start_->signal_clicked().connect(sigc::mem_fun(*this, &SyncTab::start));
     cancel_ = Gtk::make_managed<Gtk::Button>(tr("common.cancel"));
     cancel_->signal_clicked().connect([this] {
-        if (worker_) worker_->cancel();
+        if (worker_) {
+            worker_->cancel();
+        }
     });
     buttons->append(*start_);
     buttons->append(*cancel_);
@@ -95,8 +99,10 @@ SyncTab::SyncTab() {
     paned->set_position(560);
     append(*paned);
 
-    mode_->property_selected().signal_changed().connect(sigc::mem_fun(*this, &SyncTab::update_controls));
-    transport_->property_selected().signal_changed().connect(sigc::mem_fun(*this, &SyncTab::update_controls));
+    mode_->property_selected().signal_changed().connect(
+        sigc::mem_fun(*this, &SyncTab::update_controls));
+    transport_->property_selected().signal_changed().connect(
+        sigc::mem_fun(*this, &SyncTab::update_controls));
     update_controls();
     fill_paired();
 }
@@ -115,7 +121,8 @@ void SyncTab::update_controls() {
 
 void SyncTab::add_line(Level lv, const std::string& text) {
     static const char* classes[] = {"log-info", "log-ok", "log-warn", "log-error"};
-    auto* l = make_label(fmt::clock_time(std::time(nullptr)) + "  " + text, classes[static_cast<int>(lv)], true);
+    auto* l = make_label(fmt::clock_time(std::time(nullptr)) + "  " + text,
+                         classes[static_cast<int>(lv)], true);
     l->set_selectable(true);
     log_.append(*l);
     defer([this] {
@@ -126,8 +133,12 @@ void SyncTab::add_line(Level lv, const std::string& text) {
 }
 
 void SyncTab::start() {
-    if (worker_ && worker_->running()) return;
-    while (auto* c = log_.get_first_child()) log_.remove(*c);
+    if (worker_ && worker_->running()) {
+        return;
+    }
+    while (auto* c = log_.get_first_child()) {
+        log_.remove(*c);
+    }
     SyncTarget target;
     target.kind = static_cast<SyncTarget::Kind>(transport_->get_selected());
     target.port = static_cast<uint16_t>(port_.get_value_as_int());
@@ -137,7 +148,9 @@ void SyncTab::start() {
         return;
     }
     Settings::get().set_number(key::sync_port, target.port);
-    if (!target.address.empty()) Settings::get().set(key::sync_address, target.address);
+    if (!target.address.empty()) {
+        Settings::get().set(key::sync_address, target.address);
+    }
 
     SyncMode mode;
     mode.kind = static_cast<SyncMode::Kind>(mode_->get_selected());
@@ -152,21 +165,25 @@ void SyncTab::start() {
 
 void SyncTab::on_message(const SyncMessage& m) {
     switch (m.kind) {
-        case SyncMessage::Text: add_line(m.level, m.text); break;
-        case SyncMessage::LibraryChanged: Library::get().reload(); break;
+        case SyncMessage::Text:
+            add_line(m.level, m.text);
+            break;
+        case SyncMessage::LibraryChanged:
+            Library::get().reload();
+            break;
         case SyncMessage::Finished:
-            add_line(m.complete ? Level::Ok : Level::Warn, tr(m.complete ? "sync.finished_ok" : "sync.finished"));
-            // the worker sets its flag right after this message is queued.
-            Glib::signal_timeout().connect_once(sigc::track_obj([this] {
-                update_controls();
-                fill_paired();
-            }, *this), 100);
+            add_line(m.complete ? Level::Ok : Level::Warn,
+                     tr(m.complete ? "sync.finished_ok" : "sync.finished"));
+            update_controls();
+            fill_paired();
             break;
     }
 }
 
 void SyncTab::fill_paired() {
-    while (auto* c = paired_.get_first_child()) paired_.remove(*c);
+    while (auto* c = paired_.get_first_child()) {
+        paired_.remove(*c);
+    }
     FFIConPairedList l{};
     if (uint32_t st = con_get_paired(&l); st != 0) {
         paired_.append(*make_label(core::status_text(Domain::Con, st), "error-text", true));
@@ -177,10 +194,13 @@ void SyncTab::fill_paired() {
         std::string name, fp;
     };
     std::vector<P> list;
-    for (size_t i = 0; i < l.len; ++i)
+    for (size_t i = 0; i < l.len; ++i) {
         list.push_back({l.ptr[i].id, core::str(l.ptr[i].name), fmt::fingerprint(l.ptr[i].pub_key)});
+    }
     con_free_paired_list(l);
-    if (list.empty()) paired_.append(*make_label(tr("sync.no_paired"), "muted"));
+    if (list.empty()) {
+        paired_.append(*make_label(tr("sync.no_paired"), "muted"));
+    }
     for (const auto& p : list) {
         auto* row = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 6);
         row->add_css_class("card");
@@ -192,21 +212,26 @@ void SyncTab::fill_paired() {
         const int64_t id = p.id;
         name->signal_activate().connect([this, id, name] {
             const std::string n = fmt::trim(name->get_text());
-            if (n.empty()) return;
-            if (uint32_t st = con_rename(id, n.c_str()); st != 0)
+            if (n.empty()) {
+                return;
+            }
+            if (uint32_t st = con_rename(id, n.c_str()); st != 0) {
                 add_line(Level::Error, core::status_text(Domain::Con, st));
+            }
         });
         text->append(*name);
         text->append(*make_label("#" + std::to_string(p.id) + "  " + p.fp, "muted"));
         row->append(*text);
         auto* forget = icon_button("user-trash-symbolic", tr("sync.forget"));
         forget->signal_clicked().connect([this, id, n = p.name] {
-            if (auto* w = window_of(*this))
+            if (auto* w = window_of(*this)) {
                 confirm(*w, tr("sync.confirm_forget", {n}), tr("sync.forget"), [this, id] {
-                    if (uint32_t st = con_forget(id); st != 0)
+                    if (uint32_t st = con_forget(id); st != 0) {
                         add_line(Level::Error, core::status_text(Domain::Con, st));
+                    }
                     fill_paired();
                 });
+            }
         });
         row->append(*forget);
         paired_.append(*row);

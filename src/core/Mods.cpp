@@ -25,17 +25,20 @@ void Mods::on_error(const char* path, uint32_t code, const char* msg) {
 }
 
 void Mods::report(const std::string& what, const std::string& path, uint32_t st) {
-    if (st == 0)
+    if (st == 0) {
         Log::get().ok("mods", tr(what, {path}));
-    else
+    } else {
         Log::get().error("mods", tr(what, {path}) + ": " + core::status_text(Domain::Mod, st));
+    }
 }
 
 void Mods::start() {
     mods_set_error_listener(&Mods::on_error);
     const auto enabled = Settings::get().list(key::enabled_mod);
     for (const auto& m : list()) {
-        if (std::find(enabled.begin(), enabled.end(), m.path) == enabled.end()) continue;
+        if (std::find(enabled.begin(), enabled.end(), m.path) == enabled.end()) {
+            continue;
+        }
         report("mods.log.started", m.path, mods_start(m.path.c_str()));
     }
     changed_.emit();
@@ -44,7 +47,10 @@ void Mods::start() {
 std::vector<ModInfo> Mods::list() const {
     FFIModsList l{};
     std::vector<ModInfo> out;
-    if (mods_get_list(&l) != 0) return out;
+    if (mods_get_list(&l) != 0) {
+        return out;
+    }
+    const core::FfiGuard guard(l, mods_free_list);
     const auto enabled = Settings::get().list(key::enabled_mod);
     for (size_t i = 0; i < l.len; ++i) {
         const FFIModInfo& m = l.ptr[i];
@@ -61,7 +67,6 @@ std::vector<ModInfo> Mods::list() const {
         info.enabled = std::find(enabled.begin(), enabled.end(), info.path) != enabled.end();
         out.push_back(std::move(info));
     }
-    mods_free_list(l);
     return out;
 }
 
@@ -84,7 +89,9 @@ uint32_t Mods::remove(const std::string& path) {
 
 uint32_t Mods::rescan() {
     const uint32_t st = mods_rescan();
-    if (st != 0) Log::get().error("mods", core::status_text(Domain::Mod, st));
+    if (st != 0) {
+        Log::get().error("mods", core::status_text(Domain::Mod, st));
+    }
     changed_.emit();
     return st;
 }
@@ -92,7 +99,9 @@ uint32_t Mods::rescan() {
 uint32_t Mods::set_enabled(const std::string& path, bool on) {
     auto enabled = Settings::get().list(key::enabled_mod);
     std::erase(enabled, path);
-    if (on) enabled.push_back(path);
+    if (on) {
+        enabled.push_back(path);
+    }
     Settings::get().set_list(key::enabled_mod, enabled);
     uint32_t st;
     if (on) {
@@ -109,38 +118,52 @@ uint32_t Mods::set_enabled(const std::string& path, bool on) {
 std::vector<ModAction> Mods::actions(uint32_t place) const {
     std::vector<ModAction> out;
     for (const auto& m : list()) {
-        if (m.state != FFI_MOD_RUNNING) continue;
+        if (m.state != FFI_MOD_RUNNING) {
+            continue;
+        }
         FFIStringList l{};
-        if (mods_get_actions(m.path.c_str(), place, &l) != 0) continue;
+        if (mods_get_actions(m.path.c_str(), place, &l) != 0) {
+            continue;
+        }
         const auto titles = core::take_strings(l, mods_free_strings);
-        for (uint32_t i = 0; i < titles.size(); ++i) out.push_back({m.path, m.name, place, i, titles[i]});
+        for (uint32_t i = 0; i < titles.size(); ++i) {
+            out.push_back({m.path, m.name, place, i, titles[i]});
+        }
     }
     return out;
 }
 
 uint32_t Mods::call(const ModAction& a, uint64_t target) {
     const uint32_t st = mods_call_action(a.mod_path.c_str(), a.place, a.index, target);
-    if (st != 0)
-        Log::get().error("mods", tr("mods.log.action_failed", {a.title, core::status_text(Domain::Mod, st)}));
+    if (st != 0) {
+        Log::get().error(
+            "mods", tr("mods.log.action_failed", {a.title, core::status_text(Domain::Mod, st)}));
+    }
     changed_.emit();
     return st;
 }
 
 uint32_t Mods::tab_count(const std::string& path) const {
     uint32_t n = 0;
-    if (mods_get_tab_count(path.c_str(), &n) != 0) return 0;
+    if (mods_get_tab_count(path.c_str(), &n) != 0) {
+        return 0;
+    }
     return n;
 }
 
 const ModTab* Mods::tab(const std::string& path, uint32_t id) const {
     const ModTab* t = nullptr;
-    if (mods_get_tab(path.c_str(), id, &t) != 0) return nullptr;
+    if (mods_get_tab(path.c_str(), id, &t) != 0) {
+        return nullptr;
+    }
     return t;
 }
 
 uint32_t Mods::activate(const std::string& path, const ModElement* el, uint64_t target) {
     const uint32_t st = mods_activate(path.c_str(), el, target);
-    if (st != 0) Log::get().error("mods", core::status_text(Domain::Mod, st));
+    if (st != 0) {
+        Log::get().error("mods", core::status_text(Domain::Mod, st));
+    }
     return st;
 }
 

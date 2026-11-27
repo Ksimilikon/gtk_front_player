@@ -11,11 +11,13 @@
 
 namespace dp::ui {
 
-std::string LogsTab::title() const { return tr("page.logs"); }
+std::string LogsTab::title() const {
+    return tr("page.logs");
+}
 
 namespace {
 class LogRow : public Gtk::ListBoxRow {
-public:
+   public:
     Level level;
     std::string text;
 };
@@ -34,9 +36,12 @@ LogsTab::LogsTab() {
     auto* copy = Gtk::make_managed<Gtk::Button>(tr("logs.copy"));
     copy->signal_clicked().connect([this] {
         std::string all;
-        for (const auto& e : Log::get().entries())
+        for (const auto& e : Log::get().entries()) {
             all += fmt::date_time(e.time) + " [" + e.source + "] " + e.text + "\n";
-        if (auto panic = core::last_panic(); !panic.empty()) all += "core panic: " + panic + "\n";
+        }
+        if (auto panic = core::last_panic(); !panic.empty()) {
+            all += "core panic: " + panic + "\n";
+        }
         get_clipboard()->set_text(all);
     });
     bar->append(*copy);
@@ -49,11 +54,16 @@ LogsTab::LogsTab() {
     list_.set_selection_mode(Gtk::SelectionMode::NONE);
     list_.set_filter_func([this](Gtk::ListBoxRow* row) {
         auto* r = dynamic_cast<LogRow*>(row);
-        if (!r) return true;
+        if (!r) {
+            return true;
+        }
         switch (filter_->get_selected()) {
-            case 1: return r->level == Level::Warn || r->level == Level::Error;
-            case 2: return r->level == Level::Error;
-            default: return true;
+            case 1:
+                return r->level == Level::Warn || r->level == Level::Error;
+            case 2:
+                return r->level == Level::Error;
+            default:
+                return true;
         }
     });
     scroll_.set_child(list_);
@@ -66,10 +76,15 @@ LogsTab::LogsTab() {
 }
 
 void LogsTab::reload() {
-    while (auto* c = list_.get_first_child()) list_.remove(*c);
-    for (const auto& e : Log::get().entries()) add(e);
-    if (auto panic = core::last_panic(); !panic.empty())
+    while (auto* c = list_.get_first_child()) {
+        list_.remove(*c);
+    }
+    for (const auto& e : Log::get().entries()) {
+        add(e);
+    }
+    if (auto panic = core::last_panic(); !panic.empty()) {
         add({0, Level::Error, "core", tr("logs.core_panic", {panic})});
+    }
 }
 
 void LogsTab::add(const LogEntry& e) {
@@ -94,11 +109,12 @@ void LogsTab::add(const LogEntry& e) {
     list_.append(*row);
     // stick to the bottom if already there.
     auto adj = scroll_.get_vadjustment();
-    if (adj->get_value() + adj->get_page_size() >= adj->get_upper() - 40)
+    if (adj->get_value() + adj->get_page_size() >= adj->get_upper() - 40) {
         defer([this] {
             auto a = scroll_.get_vadjustment();
             a->set_value(a->get_upper());
         });
+    }
 }
 
 }  // namespace dp::ui

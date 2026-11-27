@@ -36,9 +36,10 @@ EditorTab::EditorTab(std::string name) : key_(key_for(name)), original_(std::mov
     auto* cover_btns = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 2);
     auto* pick = icon_button("image-x-generic-symbolic", tr("editor.choose_cover"));
     pick->signal_clicked().connect([this] {
-        if (auto* w = window_of(*this))
-            pick_file(*w, tr("editor.choose_cover"), {"*.png", "*.jpg", "*.jpeg", "*.webp"}, tr("dialog.images"),
-                      [this](const std::string& p) { set_cover(p); });
+        if (auto* w = window_of(*this)) {
+            pick_file(*w, tr("editor.choose_cover"), {"*.png", "*.jpg", "*.jpeg", "*.webp"},
+                      tr("dialog.images"), [this](const std::string& p) { set_cover(p); });
+        }
     });
     auto* clear = icon_button("edit-clear-symbolic", tr("editor.clear_cover"));
     clear->signal_clicked().connect([this] { set_cover(""); });
@@ -72,7 +73,9 @@ EditorTab::EditorTab(std::string name) : key_(key_for(name)), original_(std::mov
     preview->set_tooltip_text(tr("editor.preview_hint"));
     preview->signal_clicked().connect([this] {
         std::vector<QueueItem> items;
-        for (int64_t id : tracks_) items.push_back({id, {}});
+        for (int64_t id : tracks_) {
+            items.push_back({id, {}});
+        }
         Player::get().play_queue(title(), items, 0, false);
     });
     buttons->append(*preview);
@@ -80,13 +83,15 @@ EditorTab::EditorTab(std::string name) : key_(key_for(name)), original_(std::mov
         auto* del = Gtk::make_managed<Gtk::Button>(tr("action.delete"));
         del->add_css_class("destructive-action");
         del->signal_clicked().connect([this] {
-            if (auto* w = window_of(*this))
-                confirm(*w, tr("playlists.confirm_delete", {original_}), tr("action.delete"), [this] {
-                    if (Library::get().remove_playlist(original_) == 0) {
-                        deleted_ = true;
-                        signal_close_request.emit();
-                    }
-                });
+            if (auto* w = window_of(*this)) {
+                confirm(*w, tr("playlists.confirm_delete", {original_}), tr("action.delete"),
+                        [this] {
+                            if (Library::get().remove_playlist(original_) == 0) {
+                                deleted_ = true;
+                                signal_close_request.emit();
+                            }
+                        });
+            }
         });
         buttons->append(*del);
     }
@@ -157,18 +162,26 @@ EditorTab::EditorTab(std::string name) : key_(key_for(name)), original_(std::mov
     pool_list_.add_css_class("plain-list");
     pool_list_.set_selection_mode(Gtk::SelectionMode::NONE);
     pool_list_.signal_row_activated().connect([this](Gtk::ListBoxRow* row) {
-        if (auto* r = dynamic_cast<TrackRow*>(row)) add(r->track_id());
+        if (auto* r = dynamic_cast<TrackRow*>(row)) {
+            add(r->track_id());
+        }
     });
     pool_list_.set_filter_func([this](Gtk::ListBoxRow* row) {
         auto* r = dynamic_cast<TrackRow*>(row);
-        if (!r) return true;
-        if (hide_added_.get_active() && in_playlist_.count(r->track_id())) return false;
+        if (!r) {
+            return true;
+        }
+        if (hide_added_.get_active() && in_playlist_.count(r->track_id())) {
+            return false;
+        }
         return fmt::contains_ci(r->search_text(), search_.get_text());
     });
     pool_list_.set_sort_func([this](Gtk::ListBoxRow* a, Gtk::ListBoxRow* b) {
         auto* ra = dynamic_cast<TrackRow*>(a);
         auto* rb = dynamic_cast<TrackRow*>(b);
-        if (!ra || !rb) return 0;
+        if (!ra || !rb) {
+            return 0;
+        }
         const int c = sort_.compare(ra->track_id(), rb->track_id());
         return desc_.get_active() ? -c : c;
     });
@@ -194,8 +207,11 @@ EditorTab::EditorTab(std::string name) : key_(key_for(name)), original_(std::mov
 }
 
 bool EditorTab::has_unsaved() const {
-    if (deleted_) return false;
-    return fmt::trim(name_.get_text()) != original_ || tracks_ != original_tracks_ || cover_path_ != original_cover_;
+    if (deleted_) {
+        return false;
+    }
+    return fmt::trim(name_.get_text()) != original_ || tracks_ != original_tracks_ ||
+           cover_path_ != original_cover_;
 }
 
 void EditorTab::set_cover(const std::string& path) {
@@ -207,7 +223,9 @@ void EditorTab::tracks_changed() {
     in_playlist_ = {tracks_.begin(), tracks_.end()};
     rebuild_tracks();
     pool_list_.invalidate_filter();
-    if (cover_path_.empty()) set_cover("");
+    if (cover_path_.empty()) {
+        set_cover("");
+    }
 }
 
 void EditorTab::insert(int64_t id, size_t at) {
@@ -216,23 +234,32 @@ void EditorTab::insert(int64_t id, size_t at) {
 }
 
 void EditorTab::move(size_t from, size_t to) {
-    if (from >= tracks_.size()) return;
+    if (from >= tracks_.size()) {
+        return;
+    }
     to = std::min(to, tracks_.size());
     const int64_t id = tracks_[from];
     tracks_.erase(tracks_.begin() + static_cast<long>(from));
-    if (to > from) --to;
+    if (to > from) {
+        --to;
+    }
     tracks_.insert(tracks_.begin() + static_cast<long>(to), id);
     tracks_changed();
 }
 
 void EditorTab::rebuild_tracks() {
     const double scroll = tracks_scroll_.get_vadjustment()->get_value();
-    while (auto* c = tracks_list_.get_first_child()) tracks_list_.remove(*c);
+    while (auto* c = tracks_list_.get_first_child()) {
+        tracks_list_.remove(*c);
+    }
     auto& lib = Library::get();
-    count_.set_text(tr("editor.in_playlist", {std::to_string(tracks_.size()), fmt::duration(lib.total_duration(tracks_))}));
+    count_.set_text(tr("editor.in_playlist", {std::to_string(tracks_.size()),
+                                              fmt::duration(lib.total_duration(tracks_))}));
     for (size_t i = 0; i < tracks_.size(); ++i) {
         const auto* t = lib.track(tracks_[i]);
-        if (!t) continue;
+        if (!t) {
+            continue;
+        }
         auto* row = Gtk::make_managed<TrackRow>(*t, static_cast<int>(i + 1), false);
         auto* rm = icon_button("list-remove-symbolic", tr("editor.remove"));
         rm->signal_clicked().connect([this, i] {
@@ -279,7 +306,9 @@ void EditorTab::rebuild_tracks() {
 
 void EditorTab::rebuild_pool() {
     sort_.clear_cache();
-    while (auto* c = pool_list_.get_first_child()) pool_list_.remove(*c);
+    while (auto* c = pool_list_.get_first_child()) {
+        pool_list_.remove(*c);
+    }
     for (const auto& t : Library::get().tracks()) {
         auto* row = Gtk::make_managed<TrackRow>(t, 0, false);
         auto* plus = icon_button("list-add-symbolic", tr("editor.add"));
@@ -305,12 +334,20 @@ bool EditorTab::save_changes() {
         error_.set_visible(true);
         return false;
     };
-    if (name.empty()) return fail(tr("editor.err.empty_name"));
-    if (name != original_ && Library::get().playlist(name)) return fail(tr("editor.err.exists", {name}));
+    if (name.empty()) {
+        return fail(tr("editor.err.empty_name"));
+    }
+    if (name != original_ && Library::get().playlist(name)) {
+        return fail(tr("editor.err.exists", {name}));
+    }
     error_.set_visible(false);
     auto& lib = Library::get();
-    if (lib.save_playlist(name, tracks_, cover_path_) != 0) return fail(tr("editor.err.save_failed"));
-    if (!original_.empty() && name != original_) lib.remove_playlist(original_);
+    if (lib.save_playlist(name, tracks_, cover_path_) != 0) {
+        return fail(tr("editor.err.save_failed"));
+    }
+    if (!original_.empty() && name != original_) {
+        lib.remove_playlist(original_);
+    }
     Log::get().ok("ui", tr("editor.saved", {name}));
     original_ = name;
     original_tracks_ = tracks_;

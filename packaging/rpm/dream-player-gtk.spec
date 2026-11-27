@@ -24,6 +24,7 @@ BuildRequires:  pkgconfig(alsa)
 BuildRequires:  pkgconfig(fontconfig)
 BuildRequires:  pkgconfig(gdk-pixbuf-2.0)
 BuildRequires:  pkgconfig(pangoft2)
+BuildRequires:  pkgconfig(fmt)
 BuildRequires:  desktop-file-utils
 Requires:       hicolor-icon-theme
 Recommends:     android-tools

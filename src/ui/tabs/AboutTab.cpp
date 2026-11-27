@@ -20,7 +20,9 @@ static constexpr const char* kCoreRepo = "https://github.com/ksimilikon/rs_dream
 static constexpr const char* kAndroidRepo = "https://github.com/ksimilikon/android_front_player";
 static constexpr const char* kAuthor = "https://github.com/ksimilikon";
 
-std::string AboutTab::title() const { return tr("page.about"); }
+std::string AboutTab::title() const {
+    return tr("page.about");
+}
 
 static Gtk::Widget* link(const std::string& text, const std::string& url) {
     auto* b = Gtk::make_managed<Gtk::LinkButton>(url, text);
@@ -70,7 +72,9 @@ AboutTab::AboutTab() {
     for (int i = 1;; ++i) {
         const std::string key = "about.feature." + std::to_string(i);
         const std::string& text = tr(key);
-        if (text == key) break;
+        if (text == key) {
+            break;
+        }
         page->append(*bullet(text));
     }
 

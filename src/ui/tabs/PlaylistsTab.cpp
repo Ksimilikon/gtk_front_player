@@ -17,13 +17,15 @@ namespace dp::ui {
 namespace {
 /// a playlist row; `name` empty — the whole library.
 class PlaylistRow : public Gtk::ListBoxRow {
-public:
+   public:
     std::string name;
     std::string search;
 };
 }  // namespace
 
-std::string PlaylistsTab::title() const { return tr("page.playlists"); }
+std::string PlaylistsTab::title() const {
+    return tr("page.playlists");
+}
 
 PlaylistsTab::PlaylistsTab() {
     auto* bar = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 8);
@@ -32,7 +34,8 @@ PlaylistsTab::PlaylistsTab() {
     search_.set_hexpand(true);
     bar->append(search_);
     auto* reindex = icon_button("view-refresh-symbolic", tr("playlists.reindex"));
-    reindex->signal_clicked().connect([] { Library::get().index_dir_async(Settings::get().str(key::music_dir)); });
+    reindex->signal_clicked().connect(
+        [] { Library::get().index_dir_async(Settings::get().str(key::music_dir)); });
     bar->append(*reindex);
     auto* add = Gtk::make_managed<Gtk::Button>("+");
     add->set_tooltip_text(tr("playlists.new"));
@@ -46,7 +49,9 @@ PlaylistsTab::PlaylistsTab() {
     list_.set_selection_mode(Gtk::SelectionMode::NONE);
     list_.set_activate_on_single_click(true);
     list_.signal_row_activated().connect([](Gtk::ListBoxRow* row) {
-        if (auto* r = dynamic_cast<PlaylistRow*>(row)) nav().open_playlist(r->name);
+        if (auto* r = dynamic_cast<PlaylistRow*>(row)) {
+            nav().open_playlist(r->name);
+        }
     });
     list_.set_filter_func([this](Gtk::ListBoxRow* row) {
         auto* r = dynamic_cast<PlaylistRow*>(row);
@@ -69,12 +74,15 @@ PlaylistsTab::PlaylistsTab() {
 }
 
 void PlaylistsTab::rebuild() {
-    while (auto* child = list_.get_first_child()) list_.remove(*child);
+    while (auto* child = list_.get_first_child()) {
+        list_.remove(*child);
+    }
     auto& lib = Library::get();
-    const std::string playing_queue = Player::get().state().has_track ? Player::get().queue_name() : "";
+    const std::string playing_queue =
+        Player::get().state().has_track ? Player::get().queue_name() : "";
 
-    auto add_row = [&](const std::string& name, const std::string& display, size_t count, uint64_t dur,
-                       const std::string& cover, int64_t first_track) {
+    auto add_row = [&](const std::string& name, const std::string& display, size_t count,
+                       uint64_t dur, const std::string& cover, int64_t first_track) {
         auto* row = Gtk::make_managed<PlaylistRow>();
         row->name = name;
         row->search = display;
@@ -89,7 +97,8 @@ void PlaylistsTab::rebuild() {
         text->set_hexpand(true);
         auto* title = make_label(display, "playlist-name");
         text->append(*title);
-        text->append(*make_label(tr("playlists.stats", {std::to_string(count), fmt::duration(dur)}), "muted"));
+        text->append(*make_label(tr("playlists.stats", {std::to_string(count), fmt::duration(dur)}),
+                                 "muted"));
         box->append(*text);
         if (!playing_queue.empty() && playing_queue == display) {
             row->add_css_class("playing");
@@ -104,23 +113,29 @@ void PlaylistsTab::rebuild() {
             auto ids = [name] {
                 if (name.empty()) {
                     std::vector<int64_t> out;
-                    for (const auto& t : Library::get().tracks()) out.push_back(t.id);
+                    for (const auto& t : Library::get().tracks()) {
+                        out.push_back(t.id);
+                    }
                     return out;
                 }
                 const auto* p = Library::get().playlist(name);
                 return p ? p->tracks : std::vector<int64_t>{};
             };
-            items.push_back({tr("action.play"), [ids, name] { nav().play_playlist(name, ids(), 0); }});
+            items.push_back(
+                {tr("action.play"), [ids, name] { nav().play_playlist(name, ids(), 0); }});
             items.push_back({tr("action.open"), [name] { nav().open_playlist(name); }});
             append_queue_items(items, ids, display);
             if (!name.empty()) {
                 items.push_back({tr("action.edit"), [name] { nav().open_editor(name); }});
-                items.push_back({tr("action.export"), [name] { nav().open_export_playlists({name}); }});
+                items.push_back(
+                    {tr("action.export"), [name] { nav().open_export_playlists({name}); }});
                 items.push_back({tr("action.delete"),
                                  [this, name] {
-                                     if (auto* w = window_of(*this))
-                                         confirm(*w, tr("playlists.confirm_delete", {name}), tr("action.delete"),
+                                     if (auto* w = window_of(*this)) {
+                                         confirm(*w, tr("playlists.confirm_delete", {name}),
+                                                 tr("action.delete"),
                                                  [name] { Library::get().remove_playlist(name); });
+                                     }
                                  },
                                  "destructive", true});
                 append_mod_items(items, UI_PLACE_PLAYLIST, 0);
@@ -132,11 +147,14 @@ void PlaylistsTab::rebuild() {
 
     std::vector<int64_t> all;
     all.reserve(lib.tracks().size());
-    for (const auto& t : lib.tracks()) all.push_back(t.id);
+    for (const auto& t : lib.tracks()) {
+        all.push_back(t.id);
+    }
     add_row("", tr("playlists.all_songs"), all.size(), lib.total_duration(all), "", 0);
-    for (const auto& p : lib.playlists())
+    for (const auto& p : lib.playlists()) {
         add_row(p.name, p.name, p.tracks.size(), lib.total_duration(p.tracks), p.cover,
                 p.tracks.empty() ? 0 : p.tracks.front());
+    }
     empty_.set_visible(lib.playlists().empty());
 }
 

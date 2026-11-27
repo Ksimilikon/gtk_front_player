@@ -51,7 +51,8 @@ PlayerPanel::PlayerPanel() : Gtk::Box(Gtk::Orientation::VERTICAL, 0) {
     seek_.signal_scrub().connect([this](double f) {
         scrubbing_ = true;
         const auto& s = Player::get().state();
-        time_.set_text(fmt::duration(static_cast<uint64_t>(f * s.duration)) + " / " + fmt::duration(s.duration));
+        time_.set_text(fmt::duration(static_cast<uint64_t>(f * s.duration)) + " / " +
+                       fmt::duration(s.duration));
     });
     seek_.signal_seek().connect([this](double f) {
         scrubbing_ = false;
@@ -81,8 +82,10 @@ void PlayerPanel::on_state() {
     const auto& s = Player::get().state();
     waves_.set_playing(s.playing);
     seek_.set_fraction(s.duration ? static_cast<double>(s.position) / s.duration : 0.0);
-    if (!scrubbing_)
-        time_.set_text(s.has_track ? fmt::duration(s.position) + " / " + fmt::duration(s.duration) : "");
+    if (!scrubbing_) {
+        time_.set_text(s.has_track ? fmt::duration(s.position) + " / " + fmt::duration(s.duration)
+                                   : "");
+    }
 }
 
 }  // namespace dp::ui

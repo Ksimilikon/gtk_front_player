@@ -46,7 +46,9 @@ QueueTab::QueueTab() {
     list_.add_css_class("plain-list");
     list_.set_selection_mode(Gtk::SelectionMode::NONE);
     list_.signal_row_activated().connect([](Gtk::ListBoxRow* row) {
-        if (auto* r = dynamic_cast<TrackRow*>(row)) Player::get().jump(static_cast<size_t>(r->number() - 1));
+        if (auto* r = dynamic_cast<TrackRow*>(row)) {
+            Player::get().jump(static_cast<size_t>(r->number() - 1));
+        }
     });
     scroll_.set_child(list_);
     scroll_.set_vexpand(true);
@@ -65,7 +67,9 @@ void QueueTab::on_closed() {
 
 // many queue changes arrive in a row (start + play): rebuild once.
 void QueueTab::schedule_rebuild() {
-    if (rebuild_pending_) return;
+    if (rebuild_pending_) {
+        return;
+    }
     rebuild_pending_ = true;
     defer([this] {
         rebuild_pending_ = false;
@@ -78,13 +82,18 @@ void QueueTab::rebuild() {
     title_.set_text(title());
     signal_title_changed.emit();
     std::vector<int64_t> ids;
-    for (const auto& e : p.entries())
-        if (e.item.id) ids.push_back(e.item.id);
+    for (const auto& e : p.entries()) {
+        if (e.item.id) {
+            ids.push_back(e.item.id);
+        }
+    }
     stats_.set_text(tr("playlists.stats", {std::to_string(p.entries().size()),
                                            fmt::duration(Library::get().total_duration(ids))}));
 
     const double scroll = scroll_.get_vadjustment()->get_value();
-    while (auto* c = list_.get_first_child()) list_.remove(*c);
+    while (auto* c = list_.get_first_child()) {
+        list_.remove(*c);
+    }
     for (size_t i = 0; i < p.entries().size(); ++i) {
         const auto& e = p.entries()[i];
         core::Track t;
@@ -99,16 +108,23 @@ void QueueTab::rebuild() {
         on_context_menu(*row, [row, i, id] {
             std::vector<MenuItem> items;
             items.push_back({tr("action.play"), [i] { Player::get().jump(i); }});
-            items.push_back({tr("queue.remove"), [i] { Player::get().remove_at(i); }, "destructive"});
-            if (id) append_song_items(items, *row, id);
+            items.push_back(
+                {tr("queue.remove"), [i] { Player::get().remove_at(i); }, "destructive"});
+            if (id) {
+                append_song_items(items, *row, id);
+            }
             return items;
         });
         drag_source(*row, [i] { return "row:" + std::to_string(i); });
         drop_on_row(*row, [this, i](const std::string& payload, bool after) {
             const long from = payload_num(payload, "row:");
-            if (from < 0) return false;
+            if (from < 0) {
+                return false;
+            }
             size_t to = i + (after ? 1 : 0);
-            if (to > static_cast<size_t>(from)) --to;
+            if (to > static_cast<size_t>(from)) {
+                --to;
+            }
             defer([from, to] { Player::get().move(static_cast<size_t>(from), to); });
             return true;
         });
@@ -120,22 +136,32 @@ void QueueTab::rebuild() {
 
 void QueueTab::mark_current() {
     const auto& p = Player::get();
-    for (auto* w = list_.get_first_child(); w; w = w->get_next_sibling())
-        if (auto* r = dynamic_cast<TrackRow*>(w))
-            r->set_playing(p.state().has_track && static_cast<size_t>(r->number() - 1) == p.position());
+    for (auto* w = list_.get_first_child(); w; w = w->get_next_sibling()) {
+        if (auto* r = dynamic_cast<TrackRow*>(w)) {
+            r->set_playing(p.state().has_track &&
+                           static_cast<size_t>(r->number() - 1) == p.position());
+        }
+    }
 }
 
 void QueueTab::save_as_playlist() {
     auto* w = window_of(*this);
-    if (!w) return;
-    ask_playlist_name(*w, tr("queue.save"), Player::get().queue_name(), [](const std::string& name) {
-        std::vector<int64_t> ids;
-        for (const auto& e : Player::get().entries())
-            if (e.item.id) ids.push_back(e.item.id);
-        const auto* existing = Library::get().playlist(name);
-        if (Library::get().save_playlist(name, ids, existing ? existing->cover : "") == 0)
-            Log::get().ok("ui", tr("editor.saved", {name}));
-    });
+    if (!w) {
+        return;
+    }
+    ask_playlist_name(
+        *w, tr("queue.save"), Player::get().queue_name(), [](const std::string& name) {
+            std::vector<int64_t> ids;
+            for (const auto& e : Player::get().entries()) {
+                if (e.item.id) {
+                    ids.push_back(e.item.id);
+                }
+            }
+            const auto* existing = Library::get().playlist(name);
+            if (Library::get().save_playlist(name, ids, existing ? existing->cover : "") == 0) {
+                Log::get().ok("ui", tr("editor.saved", {name}));
+            }
+        });
 }
 
 }  // namespace dp::ui

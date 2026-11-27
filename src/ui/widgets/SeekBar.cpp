@@ -1,13 +1,12 @@
 #include "ui/widgets/SeekBar.hpp"
 
+#include <gdkmm/frameclock.h>
 #include <gtkmm/eventcontrollermotion.h>
 #include <gtkmm/gesturedrag.h>
-#include <gdkmm/frameclock.h>
+#include <sigc++/adaptors/track_obj.h>
 
 #include <algorithm>
 #include <cmath>
-
-#include <sigc++/adaptors/track_obj.h>
 
 #include "theme/Theme.hpp"
 
@@ -24,7 +23,9 @@ SeekBar::SeekBar() {
     auto motion = Gtk::EventControllerMotion::create();
     motion->signal_enter().connect([this](double, double) { animate_to(kThick); });
     motion->signal_leave().connect([this] {
-        if (!dragging_) animate_to(kThin);
+        if (!dragging_) {
+            animate_to(kThin);
+        }
     });
     add_controller(motion);
 
@@ -59,14 +60,18 @@ double SeekBar::fraction_at(double x) const {
 
 void SeekBar::set_fraction(double f) {
     f = std::clamp(f, 0.0, 1.0);
-    if (dragging_ || std::abs(f - fraction_) < 1e-4) return;
+    if (dragging_ || std::abs(f - fraction_) < 1e-4) {
+        return;
+    }
     fraction_ = f;
     queue_draw();
 }
 
 void SeekBar::animate_to(double thickness) {
     target_ = thickness;
-    if (tick_) return;
+    if (tick_) {
+        return;
+    }
     tick_ = add_tick_callback([this](const Glib::RefPtr<Gdk::FrameClock>&) {
         thickness_ += (target_ - thickness_) * 0.3;
         if (std::abs(target_ - thickness_) < 0.1) {

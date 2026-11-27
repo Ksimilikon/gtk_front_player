@@ -25,7 +25,8 @@ using core::Domain;
 namespace fs = std::filesystem;
 
 // the color marks offered (any CSS color string is accepted by the core).
-static const char* kColors[] = {"#1ed760", "#f5c400", "#ff4d4f", "#3b82f6", "#a855f7", "#ec4899", "#f97316"};
+static const char* kColors[] = {"#1ed760", "#f5c400", "#ff4d4f", "#3b82f6",
+                                "#a855f7", "#ec4899", "#f97316"};
 
 std::string SongTab::title() const {
     return track_.title.empty() && track_.path.empty() ? tr("page.song") : track_.display_title();
@@ -44,7 +45,9 @@ static Gtk::Widget* color_dot(const std::string& color, int size) {
     dot->set_content_height(size);
     dot->set_valign(Gtk::Align::CENTER);
     Gdk::RGBA rgba;
-    if (!rgba.set(color)) rgba.set("#888888");
+    if (!rgba.set(color)) {
+        rgba.set("#888888");
+    }
     dot->set_draw_func([rgba](const Cairo::RefPtr<Cairo::Context>& cr, int w, int h) {
         cr->rectangle(0, 0, w, h);
         cr->set_source_rgba(rgba.get_red(), rgba.get_green(), rgba.get_blue(), 1.0);
@@ -77,13 +80,18 @@ SongTab::SongTab(int64_t id) : id_(id) {
     volume_.set_tooltip_text(tr("song.volume"));
     no_wheel(volume_);
     volume_.signal_value_changed().connect([this] {
-        volume_value_.set_text(std::to_string(static_cast<int>(std::lround(volume_.get_value() * 100))) + "%");
-        if (loading_) return;
+        volume_value_.set_text(
+            std::to_string(static_cast<int>(std::lround(volume_.get_value() * 100))) + "%");
+        if (loading_) {
+            return;
+        }
         const float v = static_cast<float>(volume_.get_value());
-        if (const auto c = Player::get().current(); c && c->id == id_ && Player::get().state().has_track)
+        if (const auto c = Player::get().current();
+            c && c->id == id_ && Player::get().state().has_track) {
             Player::get().set_track_volume(v);
-        else
+        } else {
             idx_set_track_volume(id_, v);
+        }
     });
     volume_value_.add_css_class("mono");
     volume_value_.add_css_class("muted");
@@ -112,8 +120,9 @@ SongTab::SongTab(int64_t id) : id_(id) {
     scroll->set_child(*page);
     append(*scroll);
 
-    for (auto* e : {&title_, &artists_, &album_, &genres_, &label_, &path_})
+    for (auto* e : {&title_, &artists_, &album_, &genres_, &label_, &path_}) {
         e->signal_activate().connect([this] { save_changes(); });
+    }
     artists_.set_placeholder_text(tr("song.comma_hint"));
     genres_.set_placeholder_text(tr("song.comma_hint"));
     label_.set_placeholder_text(tr("song.label_hint"));
@@ -129,11 +138,15 @@ SongTab::SongTab(int64_t id) : id_(id) {
 }
 
 void SongTab::on_activated() {
-    if (!editing_) reload();
+    if (!editing_) {
+        reload();
+    }
 }
 
 void SongTab::reload() {
-    if (editing_) return;  // don't overwrite what is being typed
+    if (editing_) {
+        return;  // don't overwrite what is being typed
+    }
     auto t = core::fetch_track(id_);
     if (!t) {
         signal_close_request.emit();
@@ -142,7 +155,8 @@ void SongTab::reload() {
     loading_ = true;
     track_ = *t;
     heading_.set_text(track_.display_title());
-    subheading_.set_text(track_.artists_text() + (track_.album.empty() ? "" : "  ·  " + track_.album));
+    subheading_.set_text(track_.artists_text() +
+                         (track_.album.empty() ? "" : "  ·  " + track_.album));
     cover_.set(Covers::get().track(id_));
     volume_.set_value(track_.volume);
     loading_ = false;
@@ -160,19 +174,26 @@ void SongTab::set_editing(bool on) {
 }
 
 void SongTab::build_view() {
-    while (auto* c = actions_.get_first_child()) actions_.remove(*c);
-    while (auto* c = body_.get_first_child()) body_.remove(*c);
+    while (auto* c = actions_.get_first_child()) {
+        actions_.remove(*c);
+    }
+    while (auto* c = body_.get_first_child()) {
+        body_.remove(*c);
+    }
 
     auto* play = Gtk::make_managed<Gtk::Button>(tr("action.play"));
     play->add_css_class("suggested-action");
-    play->signal_clicked().connect([this] { Player::get().play_queue(track_.display_title(), {{id_, {}}}, 0); });
+    play->signal_clicked().connect(
+        [this] { Player::get().play_queue(track_.display_title(), {{id_, {}}}, 0); });
     actions_.append(*play);
     auto* next = Gtk::make_managed<Gtk::Button>(tr("action.play_next"));
     next->signal_clicked().connect([this] { Player::get().play_next({id_, {}}); });
     actions_.append(*next);
     auto* add = Gtk::make_managed<Gtk::Button>(tr("action.add_to"));
     add->signal_clicked().connect([this] {
-        if (auto* w = window_of(*this)) add_to_playlist(*w, {id_});
+        if (auto* w = window_of(*this)) {
+            add_to_playlist(*w, {id_});
+        }
     });
     actions_.append(*add);
     auto* edit = Gtk::make_managed<Gtk::Button>(tr("song.edit"));
@@ -184,7 +205,9 @@ void SongTab::build_view() {
     body_.append(*info_row(tr("song.artists"), fmt::join(track_.artists, ", "), true));
     body_.append(*info_row(tr("song.album"), track_.album, true));
     body_.append(*info_row(tr("song.genres"), fmt::join(track_.genres, ", "), true));
-    if (!track_.label.empty()) body_.append(*info_row(tr("song.label"), track_.label, true));
+    if (!track_.label.empty()) {
+        body_.append(*info_row(tr("song.label"), track_.label, true));
+    }
     if (!track_.color.empty()) {
         auto* row = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 12);
         auto* n = make_label(tr("song.color"), "muted");
@@ -193,7 +216,9 @@ void SongTab::build_view() {
         row->append(*color_dot(track_.color, 12));
         body_.append(*row);
     }
-    if (track_.ignore_orphan) body_.append(*info_row(tr("song.keep"), tr("common.yes")));
+    if (track_.ignore_orphan) {
+        body_.append(*info_row(tr("song.keep"), tr("common.yes")));
+    }
 
     // the playlists the song is in.
     body_.append(*section_title(tr("song.in_playlists")));
@@ -202,7 +227,9 @@ void SongTab::build_view() {
     pls->set_max_children_per_line(6);
     int n = 0;
     for (const auto& p : Library::get().playlists()) {
-        if (std::find(p.tracks.begin(), p.tracks.end(), id_) == p.tracks.end()) continue;
+        if (std::find(p.tracks.begin(), p.tracks.end(), id_) == p.tracks.end()) {
+            continue;
+        }
         auto* b = Gtk::make_managed<Gtk::Button>();
         b->add_css_class("chip");
         auto* chip = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 8);
@@ -216,20 +243,29 @@ void SongTab::build_view() {
         pls->append(*b);
         ++n;
     }
-    if (n == 0)
+    if (n == 0) {
         body_.append(*make_label(tr("song.in_no_playlist"), "muted"));
-    else
+    } else {
         body_.append(*pls);
+    }
 
     body_.append(*section_title(tr("song.info")));
     body_.append(*info_row(tr("song.duration"), fmt::duration(track_.duration)));
-    if (track_.bitrate) body_.append(*info_row(tr("song.bitrate"), std::to_string(track_.bitrate) + " kbps"));
-    if (track_.sample_rate) body_.append(*info_row(tr("song.sample_rate"), std::to_string(track_.sample_rate) + " Hz"));
+    if (track_.bitrate) {
+        body_.append(*info_row(tr("song.bitrate"), std::to_string(track_.bitrate) + " kbps"));
+    }
+    if (track_.sample_rate) {
+        body_.append(*info_row(tr("song.sample_rate"), std::to_string(track_.sample_rate) + " Hz"));
+    }
     body_.append(*info_row(tr("song.listens"), std::to_string(track_.listen_count)));
     body_.append(*info_row(tr("song.path"), track_.path, true));
-    if (!track_.cover_art.empty()) body_.append(*info_row(tr("song.cover_path"), track_.cover_art, true));
+    if (!track_.cover_art.empty()) {
+        body_.append(*info_row(tr("song.cover_path"), track_.cover_art, true));
+    }
     body_.append(*info_row(tr("song.id"), std::to_string(track_.id), true));
-    if (track_.invalid) body_.append(*banner(tr("song.invalid"), true));
+    if (track_.invalid) {
+        body_.append(*banner(tr("song.invalid"), true));
+    }
 
     auto mods = Mods::get().actions(UI_PLACE_SONG);
     if (!mods.empty()) {
@@ -239,7 +275,8 @@ void SongTab::build_view() {
             auto* b = Gtk::make_managed<Gtk::Button>(a.title);
             b->set_tooltip_text(a.mod_name);
             b->add_css_class("mod-item");
-            b->signal_clicked().connect([a, id = id_] { Mods::get().call(a, static_cast<uint64_t>(id)); });
+            b->signal_clicked().connect(
+                [a, id = id_] { Mods::get().call(a, static_cast<uint64_t>(id)); });
             row->append(*b);
         }
         body_.append(*row);
@@ -247,8 +284,12 @@ void SongTab::build_view() {
 }
 
 void SongTab::build_edit() {
-    while (auto* c = actions_.get_first_child()) actions_.remove(*c);
-    while (auto* c = body_.get_first_child()) body_.remove(*c);
+    while (auto* c = actions_.get_first_child()) {
+        actions_.remove(*c);
+    }
+    while (auto* c = body_.get_first_child()) {
+        body_.remove(*c);
+    }
 
     auto* save = Gtk::make_managed<Gtk::Button>(tr("common.save_ctrl_s"));
     save->add_css_class("suggested-action");
@@ -294,7 +335,9 @@ void SongTab::build_edit() {
     for (size_t i = 0; i < swatches.size(); ++i) {
         const std::string color = i == 0 ? "" : kColors[i - 1];
         swatches[i]->signal_toggled().connect([this, color, b = swatches[i]] {
-            if (b->get_active()) edit_color_ = color;
+            if (b->get_active()) {
+                edit_color_ = color;
+            }
         });
     }
     body_.append(*colors);
@@ -308,28 +351,32 @@ void SongTab::build_edit() {
     auto* cover_file = Gtk::make_managed<Gtk::Button>(tr("song.cover_file"));
     cover_file->set_tooltip_text(tr("song.cover_file_hint"));
     cover_file->signal_clicked().connect([this] {
-        if (auto* w = window_of(*this))
-            pick_file(*w, tr("song.cover_file"), {"*.png", "*.jpg", "*.jpeg", "*.webp"}, tr("dialog.images"),
-                      [this](const std::string& p) {
-                          if (uint32_t st = idx_set_track_cover(id_, p.c_str()); st != 0)
+        if (auto* w = window_of(*this)) {
+            pick_file(*w, tr("song.cover_file"), {"*.png", "*.jpg", "*.jpeg", "*.webp"},
+                      tr("dialog.images"), [this](const std::string& p) {
+                          if (uint32_t st = idx_set_track_cover(id_, p.c_str()); st != 0) {
                               Log::get().error("core", core::status_text(Domain::Idx, st));
+                          }
                           Covers::get().invalidate_track(id_);
                           cover_.set(Covers::get().track(id_));
                       });
+        }
     });
     auto* embed = Gtk::make_managed<Gtk::Button>(tr("song.cover_embed"));
     embed->set_tooltip_text(tr("song.cover_embed_hint"));
     embed->signal_clicked().connect([this] {
-        if (auto* w = window_of(*this))
+        if (auto* w = window_of(*this)) {
             pick_file(*w, tr("song.cover_embed"), {"*.png", "*.jpg", "*.jpeg"}, tr("dialog.images"),
                       [this](const std::string& p) {
-                          if (uint32_t st = idx_embed_track_cover(id_, p.c_str()); st != 0)
+                          if (uint32_t st = idx_embed_track_cover(id_, p.c_str()); st != 0) {
                               Log::get().error("core", core::status_text(Domain::Idx, st));
-                          else
+                          } else {
                               Log::get().ok("core", tr("song.cover_embedded"));
+                          }
                           Covers::get().invalidate_track(id_);
                           cover_.set(Covers::get().track(id_));
                       });
+        }
     });
     auto* clear = Gtk::make_managed<Gtk::Button>(tr("song.cover_clear"));
     clear->signal_clicked().connect([this] {
@@ -346,10 +393,15 @@ void SongTab::build_edit() {
 }
 
 bool SongTab::has_unsaved() const {
-    if (!editing_) return false;
-    return fmt::trim(title_.get_text()) != track_.title || fmt::split(artists_.get_text(), ',') != track_.artists ||
-           fmt::trim(album_.get_text()) != track_.album || fmt::split(genres_.get_text(), ',') != track_.genres ||
-           fmt::trim(label_.get_text()) != track_.label || fmt::trim(path_.get_text()) != track_.path ||
+    if (!editing_) {
+        return false;
+    }
+    return fmt::trim(title_.get_text()) != track_.title ||
+           fmt::split(artists_.get_text(), ',') != track_.artists ||
+           fmt::trim(album_.get_text()) != track_.album ||
+           fmt::split(genres_.get_text(), ',') != track_.genres ||
+           fmt::trim(label_.get_text()) != track_.label ||
+           fmt::trim(path_.get_text()) != track_.path ||
            keep_.get_active() != track_.ignore_orphan || edit_color_ != track_.color;
 }
 
@@ -361,13 +413,17 @@ bool SongTab::rename_file(const std::string& to) {
         error_.set_text(tr("song.err.path_exists"));
         return false;
     }
-    if (target.has_parent_path()) fs::create_directories(target.parent_path(), ec);
+    if (target.has_parent_path()) {
+        fs::create_directories(target.parent_path(), ec);
+    }
     fs::rename(from, target, ec);
     if (ec) {
         // another filesystem: copy, then remove the original.
         ec.clear();
         fs::copy_file(from, target, ec);
-        if (!ec) fs::remove(from, ec);
+        if (!ec) {
+            fs::remove(from, ec);
+        }
     }
     if (ec) {
         error_.set_text(tr("song.err.move", {ec.message()}));
@@ -382,7 +438,9 @@ bool SongTab::rename_file(const std::string& to) {
 }
 
 bool SongTab::save_changes() {
-    if (!editing_) return true;
+    if (!editing_) {
+        return true;
+    }
     const std::string title = fmt::trim(title_.get_text());
     if (title.empty()) {
         error_.set_text(tr("song.err.empty_title"));
@@ -391,23 +449,31 @@ bool SongTab::save_changes() {
     const auto artists = fmt::split(artists_.get_text(), ',');
     const auto genres = fmt::split(genres_.get_text(), ',');
     const std::string album = fmt::trim(album_.get_text());
-    if (title != track_.title || artists != track_.artists || album != track_.album || genres != track_.genres) {
+    if (title != track_.title || artists != track_.artists || album != track_.album ||
+        genres != track_.genres) {
         core::CStrings a(artists), g(genres);
         static const char* empty = nullptr;  // non-null with len 0 clears a list
-        const uint32_t st = idx_set_track_meta(id_, title.c_str(), artists.empty() ? &empty : a.data(),
-                                               artists.size(), album.c_str(), genres.empty() ? &empty : g.data(),
-                                               genres.size());
+        const uint32_t st = idx_set_track_meta(
+            id_, title.c_str(), artists.empty() ? &empty : a.data(), artists.size(), album.c_str(),
+            genres.empty() ? &empty : g.data(), genres.size());
         if (st != 0) {
             error_.set_text(tr("song.err.save", {core::status_text(Domain::Idx, st)}));
             return false;
         }
     }
-    if (const std::string l = fmt::trim(label_.get_text()); l != track_.label)
+    if (const std::string l = fmt::trim(label_.get_text()); l != track_.label) {
         idx_set_track_label(id_, l.empty() ? nullptr : l.c_str());
-    if (edit_color_ != track_.color) idx_set_track_color(id_, edit_color_.empty() ? nullptr : edit_color_.c_str());
-    if (keep_.get_active() != track_.ignore_orphan) idx_set_track_ignore_orphan(id_, keep_.get_active());
-    if (const std::string p = fmt::trim(path_.get_text()); !p.empty() && p != track_.path && !rename_file(p))
+    }
+    if (edit_color_ != track_.color) {
+        idx_set_track_color(id_, edit_color_.empty() ? nullptr : edit_color_.c_str());
+    }
+    if (keep_.get_active() != track_.ignore_orphan) {
+        idx_set_track_ignore_orphan(id_, keep_.get_active());
+    }
+    if (const std::string p = fmt::trim(path_.get_text());
+        !p.empty() && p != track_.path && !rename_file(p)) {
         return false;
+    }
     Log::get().ok("core", tr("song.saved", {title}));
     editing_ = false;
     Library::get().reload();  // also rebuilds this page (view mode)

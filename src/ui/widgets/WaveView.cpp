@@ -1,10 +1,9 @@
 #include "ui/widgets/WaveView.hpp"
 
 #include <gdkmm/frameclock.h>
+#include <sigc++/adaptors/track_obj.h>
 
 #include <cmath>
-
-#include <sigc++/adaptors/track_obj.h>
 
 #include "theme/Theme.hpp"
 
@@ -14,12 +13,16 @@ static double uniform(std::mt19937& rng, double lo, double hi) {
     return std::uniform_real_distribution<double>(lo, hi)(rng);
 }
 
-void WaveView::Param::retarget(std::mt19937& rng) { target = uniform(rng, lo, hi); }
+void WaveView::Param::retarget(std::mt19937& rng) {
+    target = uniform(rng, lo, hi);
+}
 
 void WaveView::Param::step(double dt, double rate, std::mt19937& rng) {
     // exponential approach: smooth, framerate independent.
     value += (target - value) * (1.0 - std::exp(-rate * dt));
-    if (std::abs(target - value) < (hi - lo) * 0.02) retarget(rng);
+    if (std::abs(target - value) < (hi - lo) * 0.02) {
+        retarget(rng);
+    }
 }
 
 WaveView::WaveView() {
@@ -49,7 +52,9 @@ WaveView::WaveView() {
 }
 
 void WaveView::set_playing(bool playing) {
-    if (playing == playing_) return;
+    if (playing == playing_) {
+        return;
+    }
     playing_ = playing;
     if (playing_ && !tick_) {
         last_us_ = 0;
@@ -76,14 +81,18 @@ bool WaveView::on_tick(const Glib::RefPtr<Gdk::FrameClock>& clock) {
 }
 
 void WaveView::on_draw(const Cairo::RefPtr<Cairo::Context>& cr, int width, int height) {
-    if (width <= 0 || height <= 0) return;
+    if (width <= 0 || height <= 0) {
+        return;
+    }
     const Gdk::RGBA c = Theme::get().color("accent");
     const double step = 4.0;
     for (const Wave& w : waves_) {
         const double k = 2 * M_PI * w.cycles.value / width;
         const double amp = w.amp.value * height, base = w.level.value * height;
         cr->move_to(0, base + amp * std::sin(w.phase));
-        for (double x = step; x <= width + step; x += step) cr->line_to(x, base + amp * std::sin(k * x + w.phase));
+        for (double x = step; x <= width + step; x += step) {
+            cr->line_to(x, base + amp * std::sin(k * x + w.phase));
+        }
         // the body down to the bottom edge, no outline.
         cr->line_to(width, height);
         cr->line_to(0, height);

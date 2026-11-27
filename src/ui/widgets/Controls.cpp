@@ -23,11 +23,14 @@ Controls::Controls() : Gtk::Box(Gtk::Orientation::HORIZONTAL, 2) {
     repeat_.set_tooltip_text(tr("controls.repeat_one"));
     volume_icon_.set_icon_name("audio-volume-high-symbolic");
     volume_icon_.set_tooltip_text(tr("controls.mute"));
-    for (Gtk::Widget* w : std::initializer_list<Gtk::Widget*>{&shuffle_, &prev_, &next_, &repeat_, &volume_icon_})
+    for (Gtk::Widget* w :
+         std::initializer_list<Gtk::Widget*>{&shuffle_, &prev_, &next_, &repeat_, &volume_icon_}) {
         w->add_css_class("flat");
-    for (Gtk::Widget* w : std::initializer_list<Gtk::Widget*>{&shuffle_, &prev_, &play_, &next_, &repeat_, &volume_icon_})
+    }
+    for (Gtk::Widget* w : std::initializer_list<Gtk::Widget*>{&shuffle_, &prev_, &play_, &next_,
+                                                              &repeat_, &volume_icon_}) {
         w->set_focusable(false);  // Space must stay play / pause, not "press the focused button"
-
+    }
 
     append(shuffle_);
     append(prev_);
@@ -41,10 +44,14 @@ Controls::Controls() : Gtk::Box(Gtk::Orientation::HORIZONTAL, 2) {
     play_.signal_clicked().connect([] { Player::get().toggle(); });
     next_.signal_clicked().connect([] { Player::get().next(); });
     shuffle_.signal_toggled().connect([this] {
-        if (!updating_) Player::get().set_shuffle(shuffle_.get_active());
+        if (!updating_) {
+            Player::get().set_shuffle(shuffle_.get_active());
+        }
     });
     repeat_.signal_toggled().connect([this] {
-        if (!updating_) Player::get().set_repeat_one(repeat_.get_active());
+        if (!updating_) {
+            Player::get().set_repeat_one(repeat_.get_active());
+        }
     });
     volume_icon_.signal_clicked().connect([this] {
         auto& pl = Player::get();
@@ -64,11 +71,12 @@ Controls::Controls() : Gtk::Box(Gtk::Orientation::HORIZONTAL, 2) {
 void Controls::sync() {
     auto& p = Player::get();
     updating_ = true;
-    play_.set_icon_name(p.state().playing ? "media-playback-pause-symbolic" : "media-playback-start-symbolic");
+    play_.set_icon_name(p.state().playing ? "media-playback-pause-symbolic"
+                                          : "media-playback-start-symbolic");
     shuffle_.set_active(p.shuffle());
     repeat_.set_active(p.repeat_one());
     const double v = p.volume();
-    volume_icon_.set_icon_name(v <= 0      ? "audio-volume-muted-symbolic"
+    volume_icon_.set_icon_name(v <= 0     ? "audio-volume-muted-symbolic"
                                : v < 0.34 ? "audio-volume-low-symbolic"
                                : v < 0.67 ? "audio-volume-medium-symbolic"
                                           : "audio-volume-high-symbolic");

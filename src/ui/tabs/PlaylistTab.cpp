@@ -17,7 +17,9 @@
 
 namespace dp::ui {
 
-std::string PlaylistTab::title() const { return name_.empty() ? tr("playlists.all_songs") : name_; }
+std::string PlaylistTab::title() const {
+    return name_.empty() ? tr("playlists.all_songs") : name_;
+}
 
 PlaylistTab::PlaylistTab(std::string name) : name_(std::move(name)) {
     auto* head = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 18);
@@ -45,9 +47,12 @@ PlaylistTab::PlaylistTab(std::string name) : name_(std::move(name)) {
     auto* shuffle = Gtk::make_managed<Gtk::Button>(tr("action.shuffle_play"));
     shuffle->signal_clicked().connect([this] {
         const auto v = ids();
-        if (v.empty()) return;
+        if (v.empty()) {
+            return;
+        }
         Player::get().set_shuffle(true);
-        nav().play_playlist(name_, v, static_cast<size_t>(g_random_int_range(0, static_cast<int>(v.size()))));
+        nav().play_playlist(name_, v,
+                            static_cast<size_t>(g_random_int_range(0, static_cast<int>(v.size()))));
     });
     actions->append(*shuffle);
     auto* queue = Gtk::make_managed<Gtk::Button>(tr("action.to_queue"));
@@ -80,8 +85,9 @@ PlaylistTab::PlaylistTab(std::string name) : name_(std::move(name)) {
     list_.add_css_class("plain-list");
     list_.set_selection_mode(Gtk::SelectionMode::NONE);
     list_.signal_row_activated().connect([this](Gtk::ListBoxRow* row) {
-        if (auto* r = dynamic_cast<TrackRow*>(row))
+        if (auto* r = dynamic_cast<TrackRow*>(row)) {
             nav().play_playlist(name_, ids(), static_cast<size_t>(r->number() - 1));
+        }
     });
     list_.set_filter_func([this](Gtk::ListBoxRow* row) {
         auto* r = dynamic_cast<TrackRow*>(row);
@@ -99,7 +105,9 @@ PlaylistTab::PlaylistTab(std::string name) : name_(std::move(name)) {
 std::vector<int64_t> PlaylistTab::ids() const {
     if (name_.empty()) {
         std::vector<int64_t> out;
-        for (const auto& t : Library::get().tracks()) out.push_back(t.id);
+        for (const auto& t : Library::get().tracks()) {
+            out.push_back(t.id);
+        }
         return out;
     }
     const auto* p = Library::get().playlist(name_);
@@ -108,11 +116,15 @@ std::vector<int64_t> PlaylistTab::ids() const {
 
 void PlaylistTab::move_track(size_t from, size_t to) {
     const auto* p = Library::get().playlist(name_);
-    if (!p || from >= p->tracks.size() || to > p->tracks.size() || from == to) return;
+    if (!p || from >= p->tracks.size() || to > p->tracks.size() || from == to) {
+        return;
+    }
     auto v = p->tracks;
     const int64_t id = v[from];
     v.erase(v.begin() + static_cast<long>(from));
-    if (to > from) --to;
+    if (to > from) {
+        --to;
+    }
     v.insert(v.begin() + static_cast<long>(to), id);
     const std::string cover = p->cover;
     // after the drop finishes: saving rebuilds the rows being dragged.
@@ -128,17 +140,23 @@ void PlaylistTab::rebuild() {
     }
     const auto v = ids();
     title_.set_text(title());
-    stats_.set_text(tr("playlists.stats", {std::to_string(v.size()), fmt::duration(lib.total_duration(v))}));
+    stats_.set_text(
+        tr("playlists.stats", {std::to_string(v.size()), fmt::duration(lib.total_duration(v))}));
     // no own cover — the first song's.
-    cover_.set_file_async(name_.empty() ? "" : lib.playlist(name_)->cover, v.empty() ? 0 : v.front());
+    cover_.set_file_async(name_.empty() ? "" : lib.playlist(name_)->cover,
+                          v.empty() ? 0 : v.front());
 
     const double scroll = scroll_.get_vadjustment()->get_value();
-    while (auto* child = list_.get_first_child()) list_.remove(*child);
+    while (auto* child = list_.get_first_child()) {
+        list_.remove(*child);
+    }
     int n = 0;
     for (int64_t id : v) {
         ++n;
         const auto* t = lib.track(id);
-        if (!t) continue;
+        if (!t) {
+            continue;
+        }
         auto* row = Gtk::make_managed<TrackRow>(*t, n);
         const size_t index = static_cast<size_t>(n - 1);
         on_context_menu(*row, [this, row, id, index] { return track_menu(*row, id, index); });
@@ -153,7 +171,9 @@ void PlaylistTab::rebuild() {
                 }
                 if (long id = payload_num(payload, "track:"); id > 0) {
                     const auto* p = Library::get().playlist(name_);
-                    if (!p) return false;
+                    if (!p) {
+                        return false;
+                    }
                     auto v2 = p->tracks;
                     v2.insert(v2.begin() + static_cast<long>(std::min(to, v2.size())), id);
                     const std::string cover = p->cover;
@@ -171,13 +191,16 @@ void PlaylistTab::rebuild() {
 
 std::vector<MenuItem> PlaylistTab::track_menu(Gtk::Widget& row, int64_t id, size_t index) {
     std::vector<MenuItem> items;
-    items.push_back({tr("action.play"), [this, index] { nav().play_playlist(name_, ids(), index); }});
+    items.push_back(
+        {tr("action.play"), [this, index] { nav().play_playlist(name_, ids(), index); }});
     append_song_items(items, row, id);
     if (!name_.empty()) {
         items.push_back({tr("action.remove_from_playlist"),
                          [this, index] {
                              const auto* p = Library::get().playlist(name_);
-                             if (!p || index >= p->tracks.size()) return;
+                             if (!p || index >= p->tracks.size()) {
+                                 return;
+                             }
                              auto v = p->tracks;
                              v.erase(v.begin() + static_cast<long>(index));
                              Library::get().save_playlist(name_, v, p->cover);

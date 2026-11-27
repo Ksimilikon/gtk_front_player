@@ -27,7 +27,8 @@ void drag_source(Gtk::Widget& w, std::function<std::string()> payload) {
         s->set_icon(Gtk::WidgetPaintable::create(w), 16, 16);
         w.add_css_class("dragging");
     });
-    src->signal_drag_end().connect([&w](const Glib::RefPtr<Gdk::Drag>&, bool) { w.remove_css_class("dragging"); });
+    src->signal_drag_end().connect(
+        [&w](const Glib::RefPtr<Gdk::Drag>&, bool) { w.remove_css_class("dragging"); });
     w.add_controller(src);
 }
 
@@ -37,7 +38,8 @@ static void clear_marks(Gtk::Widget& w) {
 }
 
 void drop_on_row(Gtk::Widget& w, std::function<bool(const std::string&, bool)> on_drop) {
-    auto target = Gtk::DropTarget::create(StrValue::value_type(), Gdk::DragAction::MOVE | Gdk::DragAction::COPY);
+    auto target = Gtk::DropTarget::create(StrValue::value_type(),
+                                          Gdk::DragAction::MOVE | Gdk::DragAction::COPY);
     target->signal_motion().connect(
         [&w](double, double y) {
             const bool after = y > w.get_height() / 2.0;
@@ -50,7 +52,9 @@ void drop_on_row(Gtk::Widget& w, std::function<bool(const std::string&, bool)> o
     target->signal_drop().connect(
         [&w, on_drop](const Glib::ValueBase& value, double, double y) {
             clear_marks(w);
-            if (!G_VALUE_HOLDS_STRING(value.gobj())) return false;
+            if (!G_VALUE_HOLDS_STRING(value.gobj())) {
+                return false;
+            }
             const char* s = g_value_get_string(value.gobj());
             return on_drop(s ? s : "", y > w.get_height() / 2.0);
         },
@@ -59,7 +63,8 @@ void drop_on_row(Gtk::Widget& w, std::function<bool(const std::string&, bool)> o
 }
 
 void drop_on_area(Gtk::Widget& w, std::function<bool(const std::string&)> on_drop) {
-    auto target = Gtk::DropTarget::create(StrValue::value_type(), Gdk::DragAction::MOVE | Gdk::DragAction::COPY);
+    auto target = Gtk::DropTarget::create(StrValue::value_type(),
+                                          Gdk::DragAction::MOVE | Gdk::DragAction::COPY);
     target->signal_enter().connect(
         [&w](double, double) {
             w.add_css_class("drop-area");
@@ -70,7 +75,9 @@ void drop_on_area(Gtk::Widget& w, std::function<bool(const std::string&)> on_dro
     target->signal_drop().connect(
         [&w, on_drop](const Glib::ValueBase& value, double, double) {
             w.remove_css_class("drop-area");
-            if (!G_VALUE_HOLDS_STRING(value.gobj())) return false;
+            if (!G_VALUE_HOLDS_STRING(value.gobj())) {
+                return false;
+            }
             const char* s = g_value_get_string(value.gobj());
             return on_drop(s ? s : "");
         },
@@ -79,7 +86,9 @@ void drop_on_area(Gtk::Widget& w, std::function<bool(const std::string&)> on_dro
 }
 
 long payload_num(const std::string& payload, const std::string& prefix) {
-    if (payload.rfind(prefix, 0) != 0) return -1;
+    if (payload.rfind(prefix, 0) != 0) {
+        return -1;
+    }
     return std::strtol(payload.c_str() + prefix.size(), nullptr, 10);
 }
 

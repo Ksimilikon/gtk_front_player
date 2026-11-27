@@ -6,10 +6,10 @@
 #include "core/Library.hpp"
 #include "core/Mods.hpp"
 #include "core/Player.hpp"
-#include "ui/Dialogs.hpp"
-#include "util/Log.hpp"
 #include "i18n/I18n.hpp"
+#include "ui/Dialogs.hpp"
 #include "ui/Nav.hpp"
+#include "util/Log.hpp"
 
 namespace dp::ui {
 
@@ -30,7 +30,8 @@ MainMenuButton::MainMenuButton() {
 
 void MainMenuButton::rebuild() {
     auto* box = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, 0);
-    auto add = [this, box](const std::string& label, const std::string& icon, std::function<void()> fn) {
+    auto add = [this, box](const std::string& label, const std::string& icon,
+                           std::function<void()> fn) {
         auto* b = Gtk::make_managed<Gtk::Button>();
         auto* row = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 10);
         if (!icon.empty()) {
@@ -65,7 +66,9 @@ void MainMenuButton::rebuild() {
     const auto actions = Mods::get().actions(UI_PLACE_MENU);
     std::vector<std::pair<std::string, std::pair<std::string, uint32_t>>> tabs;
     for (const auto& m : Mods::get().list()) {
-        if (m.state != FFI_MOD_RUNNING) continue;
+        if (m.state != FFI_MOD_RUNNING) {
+            continue;
+        }
         const uint32_t n = Mods::get().tab_count(m.path);
         for (uint32_t i = 0; i < n; ++i) {
             const ModTab* t = Mods::get().tab(m.path, i);
@@ -77,9 +80,12 @@ void MainMenuButton::rebuild() {
         box->append(*Gtk::make_managed<Gtk::Separator>());
         auto* head = make_label(tr("menu.mods_section"), "menu-section");
         box->append(*head);
-        for (const auto& [title, ref] : tabs)
+        for (const auto& [title, ref] : tabs) {
             add(title, "tab-new-symbolic", [ref] { nav().open_mod_tab(ref.first, ref.second); });
-        for (const auto& a : actions) add(a.title, "system-run-symbolic", [a] { Mods::get().call(a, 0); });
+        }
+        for (const auto& a : actions) {
+            add(a.title, "system-run-symbolic", [a] { Mods::get().call(a, 0); });
+        }
     }
     popover_.set_child(*box);
 }
@@ -102,8 +108,9 @@ void add_to_playlist(Gtk::Window& parent, const std::vector<int64_t>& ids) {
         const auto* p = Library::get().playlist(name);
         std::vector<int64_t> v = p ? p->tracks : std::vector<int64_t>{};
         v.insert(v.end(), ids.begin(), ids.end());
-        if (Library::get().save_playlist(name, v, p ? p->cover : "") == 0)
+        if (Library::get().save_playlist(name, v, p ? p->cover : "") == 0) {
             Log::get().ok("ui", tr("action.added_to", {name}));
+        }
     });
 }
 
@@ -112,7 +119,9 @@ void append_song_items(std::vector<MenuItem>& items, Gtk::Widget& anchor, int64_
     items.push_back({tr("action.play_next"), [id] { Player::get().play_next({id, {}}); }});
     items.push_back({tr("action.open_song"), [id] { nav().open_song(id); }});
     items.push_back({tr("action.add_to"), [win, id] {
-                         if (win) add_to_playlist(*win, {id});
+                         if (win) {
+                             add_to_playlist(*win, {id});
+                         }
                      }});
     items.push_back({tr("action.export_song"), [id] { nav().open_export_tracks({id}); }});
     append_mod_items(items, UI_PLACE_SONG, static_cast<uint64_t>(id));
@@ -120,9 +129,13 @@ void append_song_items(std::vector<MenuItem>& items, Gtk::Widget& anchor, int64_
 
 void append_queue_items(std::vector<MenuItem>& items, std::function<std::vector<int64_t>()> ids,
                         const std::string& name) {
-    items.push_back({tr("action.queue_next"),
-                     [ids, name] { Player::get().enqueue(ids(), Player::Where::AfterCurrent, name); }, {}, true});
-    items.push_back({tr("action.queue_end"), [ids, name] { Player::get().enqueue(ids(), Player::Where::AtEnd, name); }});
+    items.push_back(
+        {tr("action.queue_next"),
+         [ids, name] { Player::get().enqueue(ids(), Player::Where::AfterCurrent, name); },
+         {},
+         true});
+    items.push_back({tr("action.queue_end"),
+                     [ids, name] { Player::get().enqueue(ids(), Player::Where::AtEnd, name); }});
 }
 
 }  // namespace dp::ui

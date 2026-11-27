@@ -21,7 +21,8 @@ const std::vector<ActionInfo>& Hotkeys::actions() {
         {Action::NextTrack, "next_track", "Right", "hotkey.next_track", false},
         {Action::PrevTrack, "prev_track", "Left", "hotkey.prev_track", false},
         {Action::TrackVolumeUp, "track_volume_up", "<Control>Up", "hotkey.track_volume_up", false},
-        {Action::TrackVolumeDown, "track_volume_down", "<Control>Down", "hotkey.track_volume_down", false},
+        {Action::TrackVolumeDown, "track_volume_down", "<Control>Down", "hotkey.track_volume_down",
+         false},
         {Action::SeekForward, "seek_forward", "<Control>Right", "hotkey.seek_forward", false},
         {Action::SeekBack, "seek_back", "<Control>Left", "hotkey.seek_back", false},
         {Action::Save, "save", "<Control>s", "hotkey.save", true},
@@ -37,8 +38,11 @@ const std::vector<ActionInfo>& Hotkeys::actions() {
 }
 
 const ActionInfo& Hotkeys::info(Action a) {
-    for (const auto& i : actions())
-        if (i.action == a) return i;
+    for (const auto& i : actions()) {
+        if (i.action == a) {
+            return i;
+        }
+    }
     return actions().front();
 }
 
@@ -67,21 +71,32 @@ void Hotkeys::reset(Action a) {
     changed_.emit();
 }
 
-double Hotkeys::volume_step() const { return Settings::get().number("hotkey.volume_step", 5) / 100.0; }
-double Hotkeys::track_volume_step() const { return Settings::get().number("hotkey.track_volume_step", 5) / 100.0; }
-int Hotkeys::seek_step() const { return static_cast<int>(Settings::get().number("hotkey.seek_step", 5)); }
+double Hotkeys::volume_step() const {
+    return Settings::get().number("hotkey.volume_step", 5) / 100.0;
+}
+double Hotkeys::track_volume_step() const {
+    return Settings::get().number("hotkey.track_volume_step", 5) / 100.0;
+}
+int Hotkeys::seek_step() const {
+    return static_cast<int>(Settings::get().number("hotkey.seek_step", 5));
+}
 
 /// the keyval of a key press with the layout ignored: if the current layout
 /// gives a non-Latin symbol, the other layouts are tried for a Latin one.
-static guint layout_free_keyval(Gdk::Display& display, guint keyval, guint keycode, Gdk::ModifierType state) {
+static guint layout_free_keyval(Gdk::Display& display, guint keyval, guint keycode,
+                                Gdk::ModifierType state) {
     const gunichar uc = gdk_keyval_to_unicode(keyval);
-    if (uc == 0 || uc < 0x80) return keyval;
+    if (uc == 0 || uc < 0x80) {
+        return keyval;
+    }
     for (int group = 0; group < 4; ++group) {
         guint kv = 0;
-        if (gdk_display_translate_key(display.gobj(), keycode, static_cast<GdkModifierType>(state), group, &kv,
-                                      nullptr, nullptr, nullptr)) {
+        if (gdk_display_translate_key(display.gobj(), keycode, static_cast<GdkModifierType>(state),
+                                      group, &kv, nullptr, nullptr, nullptr)) {
             const gunichar u = gdk_keyval_to_unicode(kv);
-            if (u != 0 && u < 0x80) return kv;
+            if (u != 0 && u < 0x80) {
+                return kv;
+            }
         }
     }
     return keyval;
@@ -89,17 +104,30 @@ static guint layout_free_keyval(Gdk::Display& display, guint keyval, guint keyco
 
 static bool is_modifier(guint kv) {
     switch (kv) {
-        case GDK_KEY_Control_L: case GDK_KEY_Control_R: case GDK_KEY_Shift_L: case GDK_KEY_Shift_R:
-        case GDK_KEY_Alt_L: case GDK_KEY_Alt_R: case GDK_KEY_Super_L: case GDK_KEY_Super_R:
-        case GDK_KEY_Meta_L: case GDK_KEY_Meta_R: case GDK_KEY_ISO_Level3_Shift: case GDK_KEY_Caps_Lock:
+        case GDK_KEY_Control_L:
+        case GDK_KEY_Control_R:
+        case GDK_KEY_Shift_L:
+        case GDK_KEY_Shift_R:
+        case GDK_KEY_Alt_L:
+        case GDK_KEY_Alt_R:
+        case GDK_KEY_Super_L:
+        case GDK_KEY_Super_R:
+        case GDK_KEY_Meta_L:
+        case GDK_KEY_Meta_R:
+        case GDK_KEY_ISO_Level3_Shift:
+        case GDK_KEY_Caps_Lock:
             return true;
-        default: return false;
+        default:
+            return false;
     }
 }
 
-std::string Hotkeys::accel_of(Gdk::Display& display, guint keyval, guint keycode, Gdk::ModifierType state) {
+std::string Hotkeys::accel_of(Gdk::Display& display, guint keyval, guint keycode,
+                              Gdk::ModifierType state) {
     const guint kv = gdk_keyval_to_lower(layout_free_keyval(display, keyval, keycode, state));
-    if (is_modifier(kv)) return {};
+    if (is_modifier(kv)) {
+        return {};
+    }
     const auto mods = static_cast<GdkModifierType>(static_cast<guint>(state) & kMods);
     char* name = gtk_accelerator_name(kv, mods);
     std::string out = name ? name : "";
@@ -110,26 +138,38 @@ std::string Hotkeys::accel_of(Gdk::Display& display, guint keyval, guint keycode
 std::string Hotkeys::label(const std::string& accel) {
     guint kv = 0;
     GdkModifierType mods{};
-    if (accel.empty() || !gtk_accelerator_parse(accel.c_str(), &kv, &mods)) return {};
+    if (accel.empty() || !gtk_accelerator_parse(accel.c_str(), &kv, &mods)) {
+        return {};
+    }
     char* l = gtk_accelerator_get_label(kv, mods);
     std::string out = l ? l : "";
     g_free(l);
     return out;
 }
 
-std::optional<Action> Hotkeys::match(Gdk::Display& display, guint keyval, guint keycode, Gdk::ModifierType state,
-                                     bool in_text) const {
-    if (capturing) return std::nullopt;
+std::optional<Action> Hotkeys::match(Gdk::Display& display, guint keyval, guint keycode,
+                                     Gdk::ModifierType state, bool in_text) const {
+    if (capturing) {
+        return std::nullopt;
+    }
     const guint kv = gdk_keyval_to_lower(layout_free_keyval(display, keyval, keycode, state));
     const guint mods = static_cast<guint>(state) & kMods;
     for (const auto& i : actions()) {
-        if (in_text && !i.in_text) continue;
-        if (!enabled(i.action)) continue;
+        if (in_text && !i.in_text) {
+            continue;
+        }
+        if (!enabled(i.action)) {
+            continue;
+        }
         guint akv = 0;
         GdkModifierType amods{};
         const std::string a = accel(i.action);
-        if (a.empty() || !gtk_accelerator_parse(a.c_str(), &akv, &amods)) continue;
-        if (gdk_keyval_to_lower(akv) == kv && (static_cast<guint>(amods) & kMods) == mods) return i.action;
+        if (a.empty() || !gtk_accelerator_parse(a.c_str(), &akv, &amods)) {
+            continue;
+        }
+        if (gdk_keyval_to_lower(akv) == kv && (static_cast<guint>(amods) & kMods) == mods) {
+            return i.action;
+        }
     }
     return std::nullopt;
 }

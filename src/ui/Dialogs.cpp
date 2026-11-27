@@ -1,6 +1,5 @@
 #include "ui/Dialogs.hpp"
 
-#include <glibmm/main.h>
 #include <gtkmm/alertdialog.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
@@ -20,23 +19,20 @@ namespace dp::ui {
 
 /// a modal window that deletes itself when closed.
 static Gtk::Window* make_dialog(Gtk::Window& parent, const std::string& title, int width) {
-    auto* w = new Gtk::Window();
+    auto* w = Gtk::make_managed<Gtk::Window>();
     w->set_title(title);
     w->set_transient_for(parent);
+    w->set_destroy_with_parent();
     w->set_modal(true);
     w->set_default_size(width, -1);
     w->set_resizable(false);
     w->add_css_class("dialog-window");
-    w->signal_close_request().connect(
-        [w] {
-            Glib::signal_idle().connect_once([w] { delete w; });
-            return false;
-        },
-        false);
     auto keys = Gtk::EventControllerKey::create();
     keys->signal_key_pressed().connect(
         [w](guint kv, guint, Gdk::ModifierType) {
-            if (kv != GDK_KEY_Escape) return false;
+            if (kv != GDK_KEY_Escape) {
+                return false;
+            }
             w->close();
             return true;
         },
@@ -45,7 +41,8 @@ static Gtk::Window* make_dialog(Gtk::Window& parent, const std::string& title, i
     return w;
 }
 
-void pick_playlist(Gtk::Window& parent, const std::string& title, std::function<void(const std::string&)> done) {
+void pick_playlist(Gtk::Window& parent, const std::string& title,
+                   std::function<void(const std::string&)> done) {
     auto* w = make_dialog(parent, title, 380);
     auto* box = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, 8);
     box->add_css_class("dialog-body");
@@ -67,8 +64,9 @@ void pick_playlist(Gtk::Window& parent, const std::string& title, std::function<
     search->signal_search_changed().connect([list] { list->invalidate_filter(); });
     list->signal_row_activated().connect([w, done](Gtk::ListBoxRow* row) {
         const std::string name = row->get_child()->get_name();
+        auto chosen = done;
         w->close();
-        done(name);
+        chosen(name);
     });
     auto* scroll = Gtk::make_managed<Gtk::ScrolledWindow>();
     scroll->set_child(*list);
@@ -85,9 +83,12 @@ void pick_playlist(Gtk::Window& parent, const std::string& title, std::function<
     auto* create = Gtk::make_managed<Gtk::Button>(tr("dialog.create"));
     auto make_new = [w, entry, done] {
         const std::string n = fmt::trim(entry->get_text());
-        if (n.empty()) return;
+        if (n.empty()) {
+            return;
+        }
+        auto chosen = done;
         w->close();
-        done(n);
+        chosen(n);
     };
     create->signal_clicked().connect(make_new);
     entry->signal_activate().connect(make_new);
@@ -112,12 +113,13 @@ void ask_playlist_name(Gtk::Window& parent, const std::string& title, const std:
     box->append(*note);
     auto update = [entry, note] {
         const std::string n = fmt::trim(entry->get_text());
-        if (n.empty())
+        if (n.empty()) {
             note->set_text(tr("editor.err.empty_name"));
-        else if (Library::get().playlist(n))
+        } else if (Library::get().playlist(n)) {
             note->set_text(tr("dialog.will_overwrite", {n}));
-        else
+        } else {
             note->set_text(tr("dialog.will_create", {n}));
+        }
     };
     entry->signal_changed().connect(update);
     update();
@@ -129,9 +131,12 @@ void ask_playlist_name(Gtk::Window& parent, const std::string& title, const std:
     save->add_css_class("suggested-action");
     auto finish = [w, entry, done] {
         const std::string n = fmt::trim(entry->get_text());
-        if (n.empty()) return;
+        if (n.empty()) {
+            return;
+        }
+        auto chosen = done;
         w->close();
-        done(n);
+        chosen(n);
     };
     save->signal_clicked().connect(finish);
     entry->signal_activate().connect(finish);
@@ -144,18 +149,24 @@ void ask_playlist_name(Gtk::Window& parent, const std::string& title, const std:
 }
 
 void ask_unsaved(Gtk::Window& parent, const std::string& what, std::function<void()> save,
-                 std::function<void()> discard) {
+                 std::function<void()> discard, std::function<void()> cancel) {
     auto d = Gtk::AlertDialog::create(tr("dialog.unsaved", {what}));
     d->set_detail(tr("dialog.unsaved_detail"));
     d->set_buttons({tr("common.cancel"), tr("dialog.discard"), tr("common.save")});
     d->set_cancel_button(0);
     d->set_default_button(2);
-    d->choose(parent, [d, save, discard](const Glib::RefPtr<Gio::AsyncResult>& r) {
+    d->choose(parent, [d, save, discard, cancel](const Glib::RefPtr<Gio::AsyncResult>& r) {
+        int choice = 0;
         try {
-            const int b = d->choose_finish(r);
-            if (b == 2) save();
-            if (b == 1) discard();
+            choice = d->choose_finish(r);
         } catch (const Glib::Error&) {
+        }
+        if (choice == 2) {
+            save();
+        } else if (choice == 1) {
+            discard();
+        } else if (cancel) {
+            cancel();
         }
     });
 }

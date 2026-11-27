@@ -8,7 +8,7 @@ MAINTAINER="${MAINTAINER:-ksimilikon <ksimilikon@users.noreply.github.com>}"
 apt-get update
 apt-get install -y --no-install-recommends \
     build-essential meson ninja-build pkg-config dpkg-dev file curl ca-certificates \
-    libusb-1.0-0-dev libgtkmm-4.0-dev libasound2-dev libfontconfig-dev libgdk-pixbuf-2.0-dev libpango1.0-dev
+    libusb-1.0-0-dev libgtkmm-4.0-dev libasound2-dev libfontconfig-dev libgdk-pixbuf-2.0-dev libpango1.0-dev libfmt-dev
 
 # the core needs a recent Rust (edition 2024): rustup instead of the distro's.
 curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
