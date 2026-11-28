@@ -48,7 +48,8 @@ class Player {
     /// switches to the queue tab (not for a preview).
     void play_queue(const std::string& name, std::vector<QueueItem> items, size_t start,
                     bool focus = true, bool playlist = false);
-    void play_ids(const std::string& name, const std::vector<int64_t>& ids, size_t start);
+    void play_ids(const std::string& name, const std::vector<int64_t>& ids, size_t start,
+                  bool focus_queue = true);
     /// a file (a library track if the path is known); a queue of one.
     void play_path(const std::string& path);
     /// listens to one song without touching the UI focus (editors).

@@ -43,12 +43,27 @@ QueueTab::QueueTab() {
     head->append(*buttons);
     append(*head);
 
+    search_.set_placeholder_text(tr("playlist.search"));
+    search_.set_margin_start(16);
+    search_.set_margin_end(16);
+    search_.set_margin_bottom(6);
+    append(search_);
+
     list_.add_css_class("plain-list");
+    list_.add_css_class("track-search-list");
     list_.set_selection_mode(Gtk::SelectionMode::NONE);
-    list_.signal_row_activated().connect([](Gtk::ListBoxRow* row) {
+    list_.signal_row_activated().connect([this](Gtk::ListBoxRow* row) {
         if (auto* r = dynamic_cast<TrackRow*>(row)) {
-            Player::get().jump(static_cast<size_t>(r->number() - 1));
+            play_track(*r);
         }
+    });
+    list_.set_filter_func([this](Gtk::ListBoxRow* row) {
+        auto* r = dynamic_cast<TrackRow*>(row);
+        return !r || fmt::contains_ci(r->search_text(), search_.get_text());
+    });
+    search_.signal_search_changed().connect([this] {
+        list_.invalidate_filter();
+        mark_current();
     });
     scroll_.set_child(list_);
     drop_on_list(scroll_,
@@ -119,9 +134,13 @@ void QueueTab::rebuild() {
         }
         auto* row = Gtk::make_managed<TrackRow>(t, static_cast<int>(i + 1));
         const int64_t id = e.item.id;
-        on_context_menu(*row, [row, i, id] {
+        on_context_menu(*row, [this, row, i, id] {
             std::vector<MenuItem> items;
-            items.push_back({tr("action.play"), [i] { Player::get().jump(i); }});
+            items.push_back({tr("action.play"), [this, row] { play_track(*row); }});
+            if (!search_.get_text().empty()) {
+                items.push_back(
+                    {tr("action.goto"), [this, row] { row->reveal_search_result(search_, list_); }});
+            }
             items.push_back(
                 {tr("queue.remove"), [i] { Player::get().remove_at(i); }, "destructive"});
             if (id) {
@@ -136,12 +155,21 @@ void QueueTab::rebuild() {
     defer([this, scroll] { scroll_.get_vadjustment()->set_value(scroll); });
 }
 
+void QueueTab::play_track(TrackRow& row) {
+    Player::get().jump(static_cast<size_t>(row.number() - 1));
+    if (!search_.get_text().empty()) {
+        row.reveal_search_result(search_, list_);
+    }
+}
+
 void QueueTab::mark_current() {
     const auto& p = Player::get();
+    const bool keep_number = !search_.get_text().empty();
     for (auto* w = list_.get_first_child(); w; w = w->get_next_sibling()) {
         if (auto* r = dynamic_cast<TrackRow*>(w)) {
             r->set_playing(p.state().has_track &&
-                           static_cast<size_t>(r->number() - 1) == p.position());
+                               static_cast<size_t>(r->number() - 1) == p.position(),
+                           keep_number);
         }
     }
 }

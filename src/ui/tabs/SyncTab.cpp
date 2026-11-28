@@ -2,14 +2,19 @@
 
 #include <gtkmm/adjustment.h>
 #include <gtkmm/button.h>
+#include <gtkmm/expander.h>
+#include <gtkmm/menubutton.h>
 #include <gtkmm/paned.h>
+#include <gtkmm/popover.h>
 #include <sigc++/adaptors/track_obj.h>
 
+#include <algorithm>
 #include <ctime>
 
 #include "core/Core.hpp"
 #include "core/Library.hpp"
 #include "i18n/I18n.hpp"
+#include "ui/Nav.hpp"
 #include "ui/widgets/Common.hpp"
 #include "util/Format.hpp"
 #include "util/Settings.hpp"
@@ -30,6 +35,84 @@ static Gtk::Box* labeled(const std::string& name, Gtk::Widget& w) {
     w.set_hexpand(true);
     box->append(w);
     return box;
+}
+
+static Gtk::Button* log_link(const std::string& name, const std::function<void()>& open) {
+    auto* button = Gtk::make_managed<Gtk::Button>();
+    button->set_child(*make_label(name, {}, true));
+    button->add_css_class("flat");
+    button->set_halign(Gtk::Align::START);
+    button->signal_clicked().connect(open);
+    return button;
+}
+
+static Gtk::Widget* transfer_row(const SyncItem& item) {
+    const auto& name = item.name;
+    if (item.kind == FFI_SYNC_ITEM_DELETED_PLAYLIST) {
+        return make_label(tr("sync.item_deleted", {name}), "muted", true);
+    }
+    if (item.kind == FFI_SYNC_ITEM_PLAYLIST) {
+        if (name.empty()) {
+            return make_label(tr("sync.item_unnamed_playlist"), "muted");
+        }
+        return log_link(tr("sync.item_playlist", {name}), [name] {
+            auto& library = Library::get();
+            if (!library.playlist(name)) {
+                library.reload();
+            }
+            if (library.playlist(name)) {
+                nav().open_playlist(name);
+            }
+        });
+    }
+    const auto label = tr(item.kind == FFI_SYNC_ITEM_SONG_METADATA ? "sync.item_metadata"
+                                                                   : "sync.item_song",
+                          {name});
+    if (!item.track_id) {
+        return make_label(label, "muted", true);
+    }
+
+    auto* button = Gtk::make_managed<Gtk::MenuButton>();
+    button->set_child(*make_label(label, {}, true));
+    button->set_always_show_arrow();
+    button->set_has_frame(false);
+    button->set_halign(Gtk::Align::START);
+    button->set_tooltip_text(tr("sync.item_open_playlists"));
+    auto* popover = Gtk::make_managed<Gtk::Popover>();
+    auto* scroll = Gtk::make_managed<Gtk::ScrolledWindow>();
+    scroll->set_policy(Gtk::PolicyType::NEVER, Gtk::PolicyType::AUTOMATIC);
+    scroll->set_max_content_height(280);
+    scroll->set_propagate_natural_height(true);
+    scroll->set_propagate_natural_width(true);
+    popover->set_child(*scroll);
+    button->set_popover(*popover);
+    popover->signal_show().connect([popover, scroll, id = item.track_id] {
+        auto& library = Library::get();
+        if (!library.track(id)) {
+            library.reload();
+        }
+        auto* links = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL);
+        for (const auto& playlist : library.playlists()) {
+            if (std::ranges::find(playlist.tracks, id) != playlist.tracks.end()) {
+                links->append(*log_link(playlist.name, [popover, name = playlist.name] {
+                    popover->popdown();
+                    nav().open_playlist(name);
+                }));
+            }
+        }
+        if (!links->get_first_child()) {
+            if (library.track(id)) {
+                links->append(*log_link(tr("action.open_song"), [popover, id] {
+                    popover->popdown();
+                    nav().open_song(id);
+                }));
+            } else {
+                links->append(*make_label(tr("sync.item_missing_song"), "muted"));
+            }
+        }
+        scroll->set_child(*links);
+    });
+    return button;
 }
 
 SyncTab::SyncTab() {
@@ -125,11 +208,39 @@ void SyncTab::add_line(Level lv, const std::string& text) {
                          classes[static_cast<int>(lv)], true);
     l->set_selectable(true);
     log_.append(*l);
+    scroll_to_latest();
+    Log::get().add(lv, "sync", text);
+}
+
+void SyncTab::add_transfer(const SyncMessage& m) {
+    const auto heading = fmt::clock_time(m.time) + "  " + m.text;
+    if (m.items.empty()) {
+        log_.append(*make_label(heading, "log-info", true));
+    } else {
+        auto* expander = Gtk::make_managed<Gtk::Expander>();
+        expander->set_label_widget(*make_label(heading, "log-info", true));
+        expander->property_expanded().signal_changed().connect([expander, items = m.items] {
+            if (!expander->get_expanded() || expander->get_child()) {
+                return;
+            }
+            auto* rows = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL);
+            rows->set_margin_start(18);
+            for (const auto& item : items) {
+                rows->append(*transfer_row(item));
+            }
+            expander->set_child(*rows);
+        });
+        log_.append(*expander);
+    }
+    scroll_to_latest();
+    Log::get().add(m.level, "sync", m.text);
+}
+
+void SyncTab::scroll_to_latest() {
     defer([this] {
         auto adj = log_scroll_.get_vadjustment();
         adj->set_value(adj->get_upper());
     });
-    Log::get().add(lv, "sync", text);
 }
 
 void SyncTab::start() {
@@ -167,6 +278,9 @@ void SyncTab::on_message(const SyncMessage& m) {
     switch (m.kind) {
         case SyncMessage::Text:
             add_line(m.level, m.text);
+            break;
+        case SyncMessage::Transfer:
+            add_transfer(m);
             break;
         case SyncMessage::LibraryChanged:
             Library::get().reload();

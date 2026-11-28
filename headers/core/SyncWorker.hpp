@@ -11,8 +11,10 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "core/Exchange.hpp"
+#include "core/ffi.h"
 #include "util/Log.hpp"
 
 namespace dp {
@@ -32,11 +34,19 @@ struct SyncMode {
     exchange::Flags flags;     // Send
 };
 
+struct SyncItem {
+    FFISyncItemKind kind;
+    int64_t track_id;
+    std::string name;
+};
+
 struct SyncMessage {
-    enum Kind { Text, LibraryChanged, Finished } kind = Text;
+    enum Kind { Text, Transfer, LibraryChanged, Finished } kind = Text;
     Level level = Level::Info;
     std::string text;
     bool complete = false;  // Finished
+    int64_t time = 0;
+    std::vector<SyncItem> items{};
 };
 
 class SyncWorker {

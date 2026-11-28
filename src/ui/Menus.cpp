@@ -10,6 +10,7 @@
 #include "ui/Dialogs.hpp"
 #include "ui/Nav.hpp"
 #include "util/Log.hpp"
+#include "util/Settings.hpp"
 
 namespace dp::ui {
 
@@ -107,7 +108,8 @@ void add_to_playlist(Gtk::Window& parent, const std::vector<int64_t>& ids) {
     pick_playlist(parent, tr("action.add_to_title"), [ids](const std::string& name) {
         const auto* p = Library::get().playlist(name);
         std::vector<int64_t> v = p ? p->tracks : std::vector<int64_t>{};
-        v.insert(v.end(), ids.begin(), ids.end());
+        const bool at_end = Settings::get().boolean(key::add_songs_to_playlist_end, false);
+        v.insert(at_end ? v.end() : v.begin(), ids.begin(), ids.end());
         if (Library::get().save_playlist(name, v, p ? p->cover : "") == 0) {
             Log::get().ok("ui", tr("action.added_to", {name}));
         }

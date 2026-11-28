@@ -151,6 +151,14 @@ SettingsTab::SettingsTab() {
     // ── library ──
     page->append(*section_title(tr("settings.library")));
     {
+        auto* at_end = Gtk::make_managed<Gtk::Switch>();
+        at_end->set_active(Settings::get().boolean(key::add_songs_to_playlist_end, false));
+        at_end->property_active().signal_changed().connect([at_end] {
+            Settings::get().set_bool(key::add_songs_to_playlist_end, at_end->get_active());
+        });
+        page->append(*setting_row(tr("settings.add_songs_to_playlist_end"), "", *at_end));
+    }
+    {
         music_dir_.set_text(Settings::get().str(key::music_dir, core::dirs().music.string()));
         music_dir_.add_css_class("muted");
         music_dir_.set_ellipsize(Pango::EllipsizeMode::MIDDLE);

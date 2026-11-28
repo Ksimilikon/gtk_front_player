@@ -15,6 +15,7 @@
 #include "ui/widgets/TrackRow.hpp"
 #include "util/Format.hpp"
 #include "util/Log.hpp"
+#include "util/Settings.hpp"
 
 namespace dp::ui {
 
@@ -232,6 +233,11 @@ void EditorTab::tracks_changed() {
     if (cover_path_.empty()) {
         set_cover("");
     }
+}
+
+void EditorTab::add(int64_t id) {
+    const bool at_end = Settings::get().boolean(key::add_songs_to_playlist_end, false);
+    insert(id, at_end ? tracks_.size() : 0);
 }
 
 void EditorTab::insert(int64_t id, size_t at) {

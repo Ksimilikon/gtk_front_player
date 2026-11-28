@@ -6,10 +6,13 @@
 #include <gtkmm/label.h>
 #include <gtkmm/listbox.h>
 #include <gtkmm/scrolledwindow.h>
+#include <gtkmm/searchentry.h>
 
 #include "ui/Tab.hpp"
 
 namespace dp::ui {
+
+class TrackRow;
 
 class QueueTab : public Tab {
    public:
@@ -23,9 +26,11 @@ class QueueTab : public Tab {
     void schedule_rebuild();
     void rebuild();
     void mark_current();
+    void play_track(TrackRow& row);
     void save_as_playlist();
 
     Gtk::Label title_, stats_;
+    Gtk::SearchEntry search_;
     Gtk::ScrolledWindow scroll_;
     Gtk::ListBox list_;
     bool rebuild_pending_ = false;

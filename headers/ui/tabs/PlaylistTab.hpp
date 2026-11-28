@@ -13,6 +13,8 @@
 
 namespace dp::ui {
 
+class TrackRow;
+
 class PlaylistTab : public Tab {
    public:
     explicit PlaylistTab(std::string name);
@@ -25,7 +27,8 @@ class PlaylistTab : public Tab {
    private:
     void rebuild();
     std::vector<int64_t> ids() const;
-    std::vector<MenuItem> track_menu(Gtk::Widget& row, int64_t id, size_t index);
+    void play_track(TrackRow& row);
+    std::vector<MenuItem> track_menu(TrackRow& row);
     void move_track(size_t from, size_t to);
 
     std::string name_;

@@ -1,8 +1,11 @@
 #include "ui/widgets/TrackRow.hpp"
 
+#include <gtkmm/adjustment.h>
 #include <gtkmm/drawingarea.h>
+#include <gtkmm/viewport.h>
 
 #include <cmath>
+#include <utility>
 
 #include "ui/widgets/Common.hpp"
 #include "util/Format.hpp"
@@ -75,14 +78,35 @@ std::string TrackRow::search_text_for(const core::Track& t) {
     return t.display_title() + " " + fmt::join(t.artists, " ") + " " + t.album + " " + t.label;
 }
 
-void TrackRow::set_playing(bool playing) {
+void TrackRow::reveal_search_result(Gtk::SearchEntry& search, Gtk::ListBox& list) {
+    search.set_text("");
+    list.invalidate_filter();
+    add_tick_callback([this, &search, &list, layout_pending = true](const auto&) mutable {
+        // Tick callbacks run before layout. Let GTK allocate the unfiltered rows first.
+        if (std::exchange(layout_pending, false)) {
+            return true;
+        }
+        auto* viewport = dynamic_cast<Gtk::Viewport*>(list.get_parent());
+        graphene_rect_t bounds;
+        if (viewport && get_mapped() && search.get_text().empty() &&
+            gtk_widget_compute_bounds(Gtk::Widget::gobj(), GTK_WIDGET(list.gobj()), &bounds)) {
+            grab_focus();
+            auto adjustment = viewport->get_vadjustment();
+            const double center = bounds.origin.y + bounds.size.height / 2;
+            adjustment->set_value(center - adjustment->get_page_size() / 2);
+        }
+        return false;
+    });
+}
+
+void TrackRow::set_playing(bool playing, bool keep_number) {
     if (playing) {
         add_css_class("playing");
-        num_.set_text("▶");
     } else {
         remove_css_class("playing");
-        num_.set_text(number_ > 0 ? std::to_string(number_) : "");
     }
+    const auto number = number_ > 0 ? std::to_string(number_) : "";
+    num_.set_text(playing && !keep_number ? "▶" : number);
 }
 
 }  // namespace dp::ui

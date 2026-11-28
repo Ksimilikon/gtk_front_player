@@ -118,13 +118,14 @@ void Player::play_queue(const std::string& name, std::vector<QueueItem> items, s
     play_current();
 }
 
-void Player::play_ids(const std::string& name, const std::vector<int64_t>& ids, size_t start) {
+void Player::play_ids(const std::string& name, const std::vector<int64_t>& ids, size_t start,
+                      bool focus_queue) {
     std::vector<QueueItem> items;
     items.reserve(ids.size());
     for (int64_t id : ids) {
         items.push_back({id, {}});
     }
-    play_queue(name, std::move(items), start, true, true);
+    play_queue(name, std::move(items), start, focus_queue, true);
 }
 
 void Player::play_path(const std::string& path) {

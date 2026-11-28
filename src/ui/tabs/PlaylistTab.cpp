@@ -83,10 +83,11 @@ PlaylistTab::PlaylistTab(std::string name) : name_(std::move(name)) {
     append(search_);
 
     list_.add_css_class("plain-list");
+    list_.add_css_class("track-search-list");
     list_.set_selection_mode(Gtk::SelectionMode::NONE);
     list_.signal_row_activated().connect([this](Gtk::ListBoxRow* row) {
         if (auto* r = dynamic_cast<TrackRow*>(row)) {
-            nav().play_playlist(name_, ids(), static_cast<size_t>(r->number() - 1));
+            play_track(*r);
         }
     });
     list_.set_filter_func([this](Gtk::ListBoxRow* row) {
@@ -188,7 +189,7 @@ void PlaylistTab::rebuild() {
         }
         auto* row = Gtk::make_managed<TrackRow>(*t, n);
         const size_t index = static_cast<size_t>(n - 1);
-        on_context_menu(*row, [this, row, id, index] { return track_menu(*row, id, index); });
+        on_context_menu(*row, [this, row] { return track_menu(*row); });
         if (!name_.empty()) {
             // reorder by dragging; songs of other lists can be dropped in too.
             drag_source(*row, [index] { return "row:" + std::to_string(index); });
@@ -199,12 +200,26 @@ void PlaylistTab::rebuild() {
     defer([this, scroll] { scroll_.get_vadjustment()->set_value(scroll); });
 }
 
-std::vector<MenuItem> PlaylistTab::track_menu(Gtk::Widget& row, int64_t id, size_t index) {
+void PlaylistTab::play_track(TrackRow& row) {
+    const auto index = static_cast<size_t>(row.number() - 1);
+    if (search_.get_text().empty()) {
+        nav().play_playlist(name_, ids(), index);
+        return;
+    }
+    Player::get().play_ids(title(), ids(), index, false);
+    row.reveal_search_result(search_, list_);
+}
+
+std::vector<MenuItem> PlaylistTab::track_menu(TrackRow& row) {
     std::vector<MenuItem> items;
-    items.push_back(
-        {tr("action.play"), [this, index] { nav().play_playlist(name_, ids(), index); }});
-    append_song_items(items, row, id);
+    items.push_back({tr("action.play"), [this, &row] { play_track(row); }});
+    if (!search_.get_text().empty()) {
+        items.push_back(
+            {tr("action.goto"), [this, &row] { row.reveal_search_result(search_, list_); }});
+    }
+    append_song_items(items, row, row.track_id());
     if (!name_.empty()) {
+        const auto index = static_cast<size_t>(row.number() - 1);
         items.push_back({tr("action.remove_from_playlist"),
                          [this, index] {
                              const auto* p = Library::get().playlist(name_);

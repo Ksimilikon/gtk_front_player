@@ -34,7 +34,7 @@ class EditorTab : public Tab {
     void rebuild_tracks();
     void rebuild_pool();
     void insert(int64_t id, size_t at);
-    void add(int64_t id) { insert(id, tracks_.size()); }
+    void add(int64_t id);
     void move(size_t from, size_t to);
     void set_cover(const std::string& path);
     void tracks_changed();

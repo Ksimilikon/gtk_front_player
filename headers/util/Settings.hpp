@@ -39,6 +39,7 @@ inline constexpr const char* enabled_mod = "enabled_mod";  // repeated
 inline constexpr const char* output_device = "output_device";
 inline constexpr const char* repeat_playlist = "repeat_playlist";
 inline constexpr const char* close_played_playlist = "close_played_playlist";
+inline constexpr const char* add_songs_to_playlist_end = "add_songs_to_playlist_end";
 inline constexpr const char* playlist_sort = "playlist_sort";
 inline constexpr const char* playlist_sort_descending = "playlist_sort_descending";
 inline constexpr const char* repeat_one = "repeat_one";

@@ -215,6 +215,25 @@ typedef struct {
     uint32_t playlists;
 } FFISyncEvent;
 
+typedef enum : uint32_t {
+    FFI_SYNC_ITEM_SONG = 1,
+    FFI_SYNC_ITEM_SONG_METADATA = 2,
+    FFI_SYNC_ITEM_PLAYLIST = 3,
+    FFI_SYNC_ITEM_DELETED_PLAYLIST = 4,
+} FFISyncItemKind;
+
+typedef struct {
+    FFISyncItemKind kind;
+    int64_t track_id;  // local id for a song, or zero
+    const char* name;
+} FFISyncItem;
+
+// Borrowed from the session until the next event poll or sync_free.
+typedef struct {
+    const FFISyncItem* ptr;
+    size_t len;
+} FFISyncItems;
+
 typedef struct {
     FFIImportFileKind kind;
     const char* name;
@@ -239,6 +258,7 @@ void sync_free(FFISyncSession* session);
 uint32_t sync_feed(FFISyncSession* session, const uint8_t* data, size_t len);
 uint32_t sync_take_output(FFISyncSession* session, uint8_t** out_ptr, size_t* out_len);
 uint32_t sync_poll_event(FFISyncSession* session, FFISyncEvent* out);
+uint32_t sync_poll_event_details(FFISyncSession* session, FFISyncEvent* out, FFISyncItems* items);
 bool sync_finished(FFISyncSession* session);
 uint32_t sync_import_files(FFISyncSession* session, FFISyncFiles* out);
 uint32_t sync_import_done(FFISyncSession* session, const char* const* paths, size_t paths_len);

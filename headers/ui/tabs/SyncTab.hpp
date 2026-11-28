@@ -29,6 +29,8 @@ class SyncTab : public Tab {
     void start();
     void on_message(const SyncMessage& m);
     void add_line(Level lv, const std::string& text);
+    void add_transfer(const SyncMessage& m);
+    void scroll_to_latest();
     void update_controls();
     void fill_paired();
 

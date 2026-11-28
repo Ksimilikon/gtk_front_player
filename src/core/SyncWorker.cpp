@@ -13,6 +13,7 @@
 
 #include <cerrno>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <vector>
@@ -50,6 +51,7 @@ struct Ctx {
     SyncWorker::Listener listener;
 
     void send(SyncMessage m) const {
+        m.time = std::time(nullptr);
         post([alive = alive, l = listener, m = std::move(m)] {
             if (!alive.expired()) {
                 l(m);
@@ -320,8 +322,21 @@ void import_portion(FFISyncSession* s, const std::string& music_dir, const Ctx& 
     }
 }
 
-std::string portion(const char* verb_key, uint32_t songs, uint32_t playlists) {
-    return tr(verb_key, {std::to_string(songs), std::to_string(playlists)});
+void describe_transfer(const FFISyncEvent& ev, const FFISyncItems& data, const Ctx& ctx) {
+    SyncMessage message;
+    message.kind = SyncMessage::Transfer;
+    message.items.reserve(data.len);
+    size_t songs = 0;
+    for (size_t i = 0; i < data.len; ++i) {
+        const auto& item = data.ptr[i];
+        if (item.kind == FFI_SYNC_ITEM_SONG || item.kind == FFI_SYNC_ITEM_SONG_METADATA) {
+            ++songs;
+        }
+        message.items.push_back({item.kind, item.track_id, core::str(item.name)});
+    }
+    message.text = tr(ev.kind == FFI_SYNC_EV_SENT ? "sync.sent" : "sync.received",
+                      {std::to_string(songs), std::to_string(data.len - songs)});
+    ctx.send(std::move(message));
 }
 
 std::string wire(uint32_t status) {
@@ -330,7 +345,7 @@ std::string wire(uint32_t status) {
     return t == key ? "#" + std::to_string(status) : t;
 }
 
-void describe(const FFISyncEvent& ev, const Ctx& ctx) {
+void describe(const FFISyncEvent& ev, const FFISyncItems& items, const Ctx& ctx) {
     switch (ev.kind) {
         case FFI_SYNC_EV_PAIRED: {
             std::string name = "#" + std::to_string(ev.paired_id);
@@ -348,10 +363,8 @@ void describe(const FFISyncEvent& ev, const Ctx& ctx) {
             break;
         }
         case FFI_SYNC_EV_SENT:
-            ctx.text(Level::Info, portion("sync.sent", ev.songs, ev.playlists));
-            break;
         case FFI_SYNC_EV_RECEIVED:
-            ctx.text(Level::Info, portion("sync.received", ev.songs, ev.playlists));
+            describe_transfer(ev, items, ctx);
             break;
         case FFI_SYNC_EV_PEER_REJECTED:
             ctx.text(Level::Warn, tr("sync.rejected", {wire(ev.status)}));
@@ -406,7 +419,8 @@ bool drive(SyncLink& link, bool host, uint64_t con, const SyncMode& mode,
     for (;;) {
         flush_output(s, link);
         FFISyncEvent ev{};
-        while (sync_poll_event(s, &ev) == 0 && ev.kind != FFI_SYNC_EV_NONE) {
+        FFISyncItems items{};
+        while (sync_poll_event_details(s, &ev, &items) == 0 && ev.kind != FFI_SYNC_EV_NONE) {
             if (ev.kind == FFI_SYNC_EV_IMPORT) {
                 import_portion(s, music_dir, ctx);
             }
@@ -416,7 +430,7 @@ bool drive(SyncLink& link, bool host, uint64_t con, const SyncMode& mode,
             if (ev.kind == FFI_SYNC_EV_DONE) {
                 complete = true;
             }
-            describe(ev, ctx);
+            describe(ev, items, ctx);
         }
         if (sync_finished(s)) {
             break;

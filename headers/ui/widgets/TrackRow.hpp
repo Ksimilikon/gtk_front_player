@@ -4,7 +4,8 @@
 
 #include <gtkmm/box.h>
 #include <gtkmm/label.h>
-#include <gtkmm/listboxrow.h>
+#include <gtkmm/listbox.h>
+#include <gtkmm/searchentry.h>
 
 #include "core/Core.hpp"
 
@@ -19,7 +20,8 @@ class TrackRow : public Gtk::ListBoxRow {
         number_ = n;
         num_.set_text(n > 0 ? std::to_string(n) : "");
     }
-    void set_playing(bool playing);
+    void set_playing(bool playing, bool keep_number = false);
+    void reveal_search_result(Gtk::SearchEntry& search, Gtk::ListBox& list);
     /// a box at the end of the row for buttons.
     Gtk::Box& trailing() { return trailing_; }
     /// the text the search matches against.
