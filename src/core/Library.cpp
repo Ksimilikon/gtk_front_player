@@ -1,6 +1,7 @@
 #include "core/Library.hpp"
 
 #include <algorithm>
+#include <string_view>
 
 #include "i18n/I18n.hpp"
 #include "util/Log.hpp"
@@ -52,6 +53,9 @@ void Library::reload() {
             out.cover = core::str(p.cover_art);
             out.created_at = p.has_created_at ? p.created_at : 0;
             out.updated_at = p.has_updated_at ? p.updated_at : 0;
+            if (p.has_display_order) {
+                out.display_order = p.display_order;
+            }
             playlists_.push_back(std::move(out));
         }
     }
@@ -119,15 +123,15 @@ uint32_t Library::remove_playlist(const std::string& name) {
     return st;
 }
 
-uint32_t Library::rename_playlist(const std::string& from, const std::string& to) {
-    const core::Playlist* p = playlist(from);
-    if (!p) {
-        return 5;  // NotFound
-    }
-    const core::Playlist copy = *p;
+uint32_t Library::rename_playlist(const std::string& from, const std::string& to,
+                                  const std::vector<int64_t>& ids, const std::string& cover) {
+    const auto* p = playlist(from);
     uint32_t st =
-        idx_save_playlist(to.c_str(), copy.tracks.empty() ? nullptr : copy.tracks.data(),
-                          copy.tracks.size(), copy.cover.empty() ? nullptr : copy.cover.c_str());
+        idx_save_playlist(to.c_str(), ids.empty() ? nullptr : ids.data(), ids.size(),
+                          cover.empty() ? nullptr : cover.c_str());
+    if (st == 0 && p && p->display_order) {
+        st = idx_set_playlist_display_order(to.c_str(), *p->display_order);
+    }
     if (st == 0) {
         st = idx_remove_playlist(from.c_str());
     }
@@ -137,6 +141,26 @@ uint32_t Library::rename_playlist(const std::string& from, const std::string& to
     }
     reload();
     return st;
+}
+
+void Library::save_playlist_order(const std::vector<std::string>& names) {
+    std::unordered_map<std::string_view, int64_t> positions;
+    positions.reserve(names.size());
+    for (size_t i = 0; i < names.size(); ++i) {
+        positions.emplace(names[i], static_cast<int64_t>(i));
+    }
+    for (const auto& p : playlists_) {
+        const auto it = positions.find(p.name);
+        if (it == positions.end() || p.display_order == it->second) {
+            continue;
+        }
+        if (const auto st = idx_set_playlist_display_order(p.name.c_str(), it->second); st != 0) {
+            Log::get().error(
+                "core", tr("log.playlist_save_failed", {p.name, core::status_text(Domain::Idx, st)}));
+            break;
+        }
+    }
+    reload();
 }
 
 void Library::index_dir_async(const std::string& dir) {

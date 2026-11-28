@@ -13,16 +13,18 @@
 
 namespace dp::ui {
 
-/// makes `w` draggable; `payload` is taken when the drag starts.
+/// makes `w` draggable; an empty payload cancels the drag.
 void drag_source(Gtk::Widget& w, std::function<std::string()> payload);
 
 /// Enables drops and edge scrolling for the Gtk::ListBox already inside `scroll`.
 /// `after` denotes the lower half of the row. With `allow_append`, a null row
 /// denotes an empty part of the list and the drop can append to it.
+/// `accept_row` can exclude rows from drop highlighting and targeting.
 void drop_on_list(
     Gtk::ScrolledWindow& scroll,
     std::function<bool(const std::string& payload, const Gtk::ListBoxRow* row, bool after)> on_drop,
-    bool allow_append = false);
+    bool allow_append = false,
+    std::function<bool(const Gtk::ListBoxRow&)> accept_row = {});
 
 /// "row:12" → 12 for prefix "row:"; -1 if the payload has another prefix.
 long payload_num(const std::string& payload, const std::string& prefix);

@@ -1,6 +1,6 @@
 # Dream Player GTK for Fedora (and other rpm distros with GTK >= 4.10).
 # Built by packaging/build.sh: Source0 — the app, Source1 — the core.
-%global corever 0.1.4
+%global corever 0.1.5
 # the core is a Rust cdylib: no separate debuginfo package.
 %global debug_package %{nil}
 

@@ -68,6 +68,8 @@ typedef struct {
     uint64_t updated_at;
     bool has_created_at;
     uint64_t created_at;
+    bool has_display_order;
+    int64_t display_order;
 } FFIPlaylist;
 
 typedef struct {
@@ -104,6 +106,7 @@ uint32_t idx_remove_invalid_tracks(uint64_t* out);
 uint32_t idx_save_playlist(const char* name, const int64_t* track_ids, size_t track_ids_len,
                            const char* cover);
 uint32_t idx_set_playlist_cover(const char* name, const char* cover);
+uint32_t idx_set_playlist_display_order(const char* name, int64_t order);
 uint32_t idx_remove_playlist(const char* name);
 
 void idx_free_string(char* s);
@@ -137,7 +140,7 @@ uint32_t engine_set_output_device(const char* name);
 void engine_free_output_devices(FFIStringList list);
 
 // ───────────────────────────── cdc (packets) ───────────────────────────────
-enum { CDC_VERSION_LATEST = 4 };  // codec::Version::V0_13
+enum { CDC_VERSION_LATEST = 5 };  // codec::Version::V0_14
 
 typedef enum : uint32_t {
     FFI_IMPORT_SONG = 1,

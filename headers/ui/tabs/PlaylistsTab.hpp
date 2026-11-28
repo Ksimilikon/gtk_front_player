@@ -21,6 +21,8 @@ class PlaylistsTab : public Tab {
 
    private:
     void rebuild();
+    void update_sort_controls();
+    void move_playlist(const std::string& from, const std::string& target, bool after);
     Gtk::SearchEntry search_;
     Gtk::DropDown sort_;
     Gtk::ToggleButton reverse_order_;

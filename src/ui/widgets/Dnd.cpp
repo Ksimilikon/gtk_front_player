@@ -23,10 +23,14 @@ void drag_source(Gtk::Widget& w, std::function<std::string()> payload) {
     auto src = Gtk::DragSource::create();
     src->set_actions(Gdk::DragAction::MOVE | Gdk::DragAction::COPY);
     src->signal_prepare().connect(
-        [payload](double, double) {
+        [payload](double, double) -> Glib::RefPtr<Gdk::ContentProvider> {
+            const auto value = payload();
+            if (value.empty()) {
+                return {};
+            }
             StrValue v;
             v.init(StrValue::value_type());
-            v.set(payload());
+            v.set(value);
             return Gdk::ContentProvider::create(v);
         },
         false);
@@ -56,8 +60,9 @@ struct DropPosition {
 class ListDrop : public std::enable_shared_from_this<ListDrop> {
    public:
     ListDrop(Gtk::Widget& viewport, Gtk::ScrolledWindow& scroll, Gtk::ListBox& list,
-             bool allow_append)
-        : viewport_(viewport), scroll_(scroll), list_(list), allow_append_(allow_append) {
+             bool allow_append, std::function<bool(const Gtk::ListBoxRow&)> accept_row)
+        : viewport_(viewport), scroll_(scroll), list_(list), allow_append_(allow_append),
+          accept_row_(std::move(accept_row)) {
         g_weak_ref_init(&marked_row_, nullptr);
     }
 
@@ -88,6 +93,9 @@ class ListDrop : public std::enable_shared_from_this<ListDrop> {
                                      &in_list) &&
             in_list.y >= 0 && in_list.y < list_.get_height()) {
             if (auto* row = list_.get_row_at_y(static_cast<int>(in_list.y))) {
+                if (accept_row_ && !accept_row_(*row)) {
+                    return std::nullopt;
+                }
                 graphene_point_t in_row;
                 if (gtk_widget_compute_point(viewport_.gobj(), GTK_WIDGET(row->gobj()), &point,
                                              &in_row)) {
@@ -176,6 +184,7 @@ class ListDrop : public std::enable_shared_from_this<ListDrop> {
     Gtk::ScrolledWindow& scroll_;
     Gtk::ListBox& list_;
     bool allow_append_;
+    std::function<bool(const Gtk::ListBoxRow&)> accept_row_;
     double x_ = 0;
     double y_ = 0;
     guint tick_ = 0;
@@ -188,13 +197,14 @@ class ListDrop : public std::enable_shared_from_this<ListDrop> {
 
 void drop_on_list(Gtk::ScrolledWindow& scroll,
                   std::function<bool(const std::string&, const Gtk::ListBoxRow*, bool)> on_drop,
-                  bool allow_append) {
+                  bool allow_append, std::function<bool(const Gtk::ListBoxRow&)> accept_row) {
     auto* viewport = dynamic_cast<Gtk::Viewport*>(scroll.get_child());
     auto* list = viewport ? dynamic_cast<Gtk::ListBox*>(viewport->get_child()) : nullptr;
     if (!list) {
         return;
     }
-    auto state = std::make_shared<ListDrop>(*viewport, scroll, *list, allow_append);
+    auto state =
+        std::make_shared<ListDrop>(*viewport, scroll, *list, allow_append, std::move(accept_row));
     auto target = Gtk::DropTarget::create(StrValue::value_type(),
                                           Gdk::DragAction::MOVE | Gdk::DragAction::COPY);
     const auto motion = sigc::track_obj([state](double x, double y) { return state->motion(x, y); },

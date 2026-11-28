@@ -342,11 +342,11 @@ bool EditorTab::save_changes() {
     }
     error_.set_visible(false);
     auto& lib = Library::get();
-    if (lib.save_playlist(name, tracks_, cover_path_) != 0) {
+    const auto status = !original_.empty() && name != original_
+                            ? lib.rename_playlist(original_, name, tracks_, cover_path_)
+                            : lib.save_playlist(name, tracks_, cover_path_);
+    if (status != 0) {
         return fail(tr("editor.err.save_failed"));
-    }
-    if (!original_.empty() && name != original_) {
-        lib.remove_playlist(original_);
     }
     Log::get().ok("ui", tr("editor.saved", {name}));
     original_ = name;

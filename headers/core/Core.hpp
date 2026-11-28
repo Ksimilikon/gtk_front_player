@@ -43,6 +43,7 @@ struct Playlist {
     std::string cover;
     uint64_t created_at = 0;
     uint64_t updated_at = 0;
+    std::optional<int64_t> display_order;
 };
 
 /// which status enum a code belongs to (for its text).

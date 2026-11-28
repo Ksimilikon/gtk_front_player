@@ -30,8 +30,10 @@ class Library {
     uint32_t save_playlist(const std::string& name, const std::vector<int64_t>& ids,
                            const std::string& cover);
     uint32_t remove_playlist(const std::string& name);
-    /// renames by saving under the new name and deleting the old one.
-    uint32_t rename_playlist(const std::string& from, const std::string& to);
+    /// saves the edited playlist under its new name and carries over its display order.
+    uint32_t rename_playlist(const std::string& from, const std::string& to,
+                             const std::vector<int64_t>& ids, const std::string& cover);
+    void save_playlist_order(const std::vector<std::string>& names);
 
     /// indexes a directory on a background thread (empty → the music dir).
     void index_dir_async(const std::string& dir);
