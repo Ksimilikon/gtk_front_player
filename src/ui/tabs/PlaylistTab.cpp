@@ -95,6 +95,35 @@ PlaylistTab::PlaylistTab(std::string name) : name_(std::move(name)) {
     });
     search_.signal_search_changed().connect([this] { list_.invalidate_filter(); });
     scroll_.set_child(list_);
+    if (!name_.empty()) {
+        drop_on_list(
+            scroll_, [this](const std::string& payload, const Gtk::ListBoxRow* row, bool after) {
+                const auto* track = dynamic_cast<const TrackRow*>(row);
+                if (!track) {
+                    return false;
+                }
+                const size_t to = static_cast<size_t>(track->number() - 1) + (after ? 1 : 0);
+                if (long from = payload_num(payload, "row:"); from >= 0) {
+                    move_track(static_cast<size_t>(from), to);
+                    return true;
+                }
+                if (long id = payload_num(payload, "track:"); id > 0) {
+                    const auto* playlist = Library::get().playlist(name_);
+                    if (!playlist) {
+                        return false;
+                    }
+                    auto tracks = playlist->tracks;
+                    const auto at = tracks.begin() + static_cast<long>(std::min(to, tracks.size()));
+                    tracks.insert(at, id);
+                    const std::string cover = playlist->cover;
+                    defer([this, tracks = std::move(tracks), cover] {
+                        Library::get().save_playlist(name_, tracks, cover);
+                    });
+                    return true;
+                }
+                return false;
+            });
+    }
     scroll_.set_vexpand(true);
     append(scroll_);
 
@@ -163,25 +192,6 @@ void PlaylistTab::rebuild() {
         if (!name_.empty()) {
             // reorder by dragging; songs of other lists can be dropped in too.
             drag_source(*row, [index] { return "row:" + std::to_string(index); });
-            drop_on_row(*row, [this, index](const std::string& payload, bool after) {
-                const size_t to = index + (after ? 1 : 0);
-                if (long from = payload_num(payload, "row:"); from >= 0) {
-                    move_track(static_cast<size_t>(from), to);
-                    return true;
-                }
-                if (long id = payload_num(payload, "track:"); id > 0) {
-                    const auto* p = Library::get().playlist(name_);
-                    if (!p) {
-                        return false;
-                    }
-                    auto v2 = p->tracks;
-                    v2.insert(v2.begin() + static_cast<long>(std::min(to, v2.size())), id);
-                    const std::string cover = p->cover;
-                    defer([this, v2, cover] { Library::get().save_playlist(name_, v2, cover); });
-                    return true;
-                }
-                return false;
-            });
         }
         list_.append(*row);
     }

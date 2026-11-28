@@ -64,6 +64,12 @@ status.indexing = Индексация библиотеки…
 
 # ── плейлисты ──
 playlists.search = Поиск плейлистов
+playlists.sort_name = Название
+playlists.sort_count = Количество треков
+playlists.sort_duration = Длительность
+playlists.sort_created = Дата создания
+playlists.sort_updated = Дата изменения
+playlists.sort_tooltip = Сортировка плейлистов
 playlists.reindex = Переиндексировать папку с музыкой (Ctrl+R)
 playlists.new = Новый плейлист
 playlists.empty = Плейлистов пока нет. Создайте плейлист кнопкой «Новый плейлист» или импортируйте пакет.

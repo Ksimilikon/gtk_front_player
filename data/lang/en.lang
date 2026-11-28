@@ -63,6 +63,12 @@ status.indexing = Indexing the library…
 
 # ── playlists ──
 playlists.search = Search playlists
+playlists.sort_name = Name
+playlists.sort_count = Track count
+playlists.sort_duration = Duration
+playlists.sort_created = Date created
+playlists.sort_updated = Date modified
+playlists.sort_tooltip = Sort playlists
 playlists.reindex = Re-index the music directory (Ctrl+R)
 playlists.new = New playlist
 playlists.empty = No playlists yet. Create one with «New playlist», or import a packet.

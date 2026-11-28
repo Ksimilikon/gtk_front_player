@@ -5,7 +5,8 @@
 // `drop-below`) and report where the drop landed.
 #pragma once
 
-#include <gtkmm/widget.h>
+#include <gtkmm/listbox.h>
+#include <gtkmm/scrolledwindow.h>
 
 #include <functional>
 #include <string>
@@ -15,13 +16,13 @@ namespace dp::ui {
 /// makes `w` draggable; `payload` is taken when the drag starts.
 void drag_source(Gtk::Widget& w, std::function<std::string()> payload);
 
-/// `w` (a row) accepts drops; `on_drop(payload, after)` — `after` is true
-/// when the pointer was in the lower half of the row. Returns accepted.
-void drop_on_row(Gtk::Widget& w,
-                 std::function<bool(const std::string& payload, bool after)> on_drop);
-
-/// `w` (a list / an empty area) accepts drops at its end.
-void drop_on_area(Gtk::Widget& w, std::function<bool(const std::string& payload)> on_drop);
+/// Enables drops and edge scrolling for the Gtk::ListBox already inside `scroll`.
+/// `after` denotes the lower half of the row. With `allow_append`, a null row
+/// denotes an empty part of the list and the drop can append to it.
+void drop_on_list(
+    Gtk::ScrolledWindow& scroll,
+    std::function<bool(const std::string& payload, const Gtk::ListBoxRow* row, bool after)> on_drop,
+    bool allow_append = false);
 
 /// "row:12" → 12 for prefix "row:"; -1 if the payload has another prefix.
 long payload_num(const std::string& payload, const std::string& prefix);

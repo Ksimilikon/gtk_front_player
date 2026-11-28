@@ -3,6 +3,9 @@
 #include <gtkmm/button.h>
 #include <gtkmm/listboxrow.h>
 
+#include <algorithm>
+#include <array>
+
 #include "core/Covers.hpp"
 #include "core/Library.hpp"
 #include "core/Player.hpp"
@@ -15,24 +18,113 @@
 namespace dp::ui {
 
 namespace {
+enum SortColumn : guint { ByName, ByCount, ByDuration, ByCreated, ByUpdated };
+
+struct SortOption {
+    const char* value;
+    const char* label;
+};
+
+constexpr std::array kSortOptions{
+    SortOption{"name", "playlists.sort_name"},
+    SortOption{"count", "playlists.sort_count"},
+    SortOption{"duration", "playlists.sort_duration"},
+    SortOption{"created", "playlists.sort_created"},
+    SortOption{"updated", "playlists.sort_updated"},
+};
+
+std::vector<Glib::ustring> sort_labels() {
+    std::vector<Glib::ustring> labels;
+    labels.reserve(kSortOptions.size());
+    for (const auto& option : kSortOptions) {
+        labels.emplace_back(tr(option.label));
+    }
+    return labels;
+}
+
+struct PlaylistStats {
+    size_t count;
+    uint64_t duration;
+    uint64_t created_at = 0;
+    uint64_t updated_at = 0;
+};
+
 /// a playlist row; `name` empty — the whole library.
 class PlaylistRow : public Gtk::ListBoxRow {
    public:
     std::string name;
     std::string search;
+    PlaylistStats stats{};
 };
+
+int compare_playlists(const PlaylistRow& a, const PlaylistRow& b, guint column, bool reverse) {
+    if (a.name.empty() || b.name.empty()) {
+        return b.name.empty() - a.name.empty();
+    }
+    const auto compare_number = [reverse](auto left, auto right) {
+        const int order = (left > right) - (left < right);
+        return reverse ? -order : order;
+    };
+    const auto compare_date = [compare_number](uint64_t left, uint64_t right) {
+        if (left == 0 || right == 0) {
+            return (left == 0) - (right == 0);
+        }
+        return compare_number(left, right);
+    };
+    int order = 0;
+    switch (column) {
+        case ByName:
+            break;
+        case ByCount:
+            order = compare_number(a.stats.count, b.stats.count);
+            break;
+        case ByDuration:
+            order = compare_number(a.stats.duration, b.stats.duration);
+            break;
+        case ByCreated:
+            order = compare_date(a.stats.created_at, b.stats.created_at);
+            break;
+        case ByUpdated:
+            order = compare_date(a.stats.updated_at, b.stats.updated_at);
+            break;
+    }
+    if (order != 0) {
+        return order;
+    }
+    const auto& first = reverse ? b.name : a.name;
+    const auto& second = reverse ? a.name : b.name;
+    order = g_utf8_collate(first.c_str(), second.c_str());
+    return order != 0 ? order : first.compare(second);
+}
+
 }  // namespace
 
 std::string PlaylistsTab::title() const {
     return tr("page.playlists");
 }
 
-PlaylistsTab::PlaylistsTab() {
+PlaylistsTab::PlaylistsTab() : sort_(sort_labels()) {
     auto* bar = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 8);
     bar->add_css_class("toolbar");
     search_.set_placeholder_text(tr("playlists.search"));
     search_.set_hexpand(true);
     bar->append(search_);
+
+    auto& settings = Settings::get();
+    const auto saved_sort = settings.str(key::playlist_sort);
+    const auto selected =
+        std::find_if(kSortOptions.begin(), kSortOptions.end(),
+                     [&](const auto& option) { return saved_sort == option.value; });
+    if (selected != kSortOptions.end()) {
+        sort_.set_selected(static_cast<guint>(selected - kSortOptions.begin()));
+    }
+    sort_.set_tooltip_text(tr("playlists.sort_tooltip"));
+    bar->append(sort_);
+    reverse_order_.set_icon_name("view-sort-descending-symbolic");
+    reverse_order_.set_tooltip_text(tr("sort.descending"));
+    reverse_order_.set_active(settings.boolean(key::playlist_sort_descending, false));
+    bar->append(reverse_order_);
+
     auto* reindex = icon_button("view-refresh-symbolic", tr("playlists.reindex"));
     reindex->signal_clicked().connect(
         [] { Library::get().index_dir_async(Settings::get().str(key::music_dir)); });
@@ -56,6 +148,22 @@ PlaylistsTab::PlaylistsTab() {
     list_.set_filter_func([this](Gtk::ListBoxRow* row) {
         auto* r = dynamic_cast<PlaylistRow*>(row);
         return !r || fmt::contains_ci(r->search, search_.get_text());
+    });
+    list_.set_sort_func([this](Gtk::ListBoxRow* a, Gtk::ListBoxRow* b) {
+        return compare_playlists(static_cast<const PlaylistRow&>(*a),
+                                 static_cast<const PlaylistRow&>(*b), sort_.get_selected(),
+                                 reverse_order_.get_active());
+    });
+    sort_.property_selected().signal_changed().connect([this] {
+        const auto value = sort_.get_selected();
+        if (value < kSortOptions.size()) {
+            Settings::get().set(key::playlist_sort, kSortOptions[value].value);
+        }
+        list_.invalidate_sort();
+    });
+    reverse_order_.signal_toggled().connect([this] {
+        Settings::get().set_bool(key::playlist_sort_descending, reverse_order_.get_active());
+        list_.invalidate_sort();
     });
     search_.signal_search_changed().connect([this] { list_.invalidate_filter(); });
     scroll_.set_child(list_);
@@ -81,11 +189,12 @@ void PlaylistsTab::rebuild() {
     const std::string playing_queue =
         Player::get().state().has_track ? Player::get().queue_name() : "";
 
-    auto add_row = [&](const std::string& name, const std::string& display, size_t count,
-                       uint64_t dur, const std::string& cover, int64_t first_track) {
+    auto add_row = [&](const std::string& name, const std::string& display, PlaylistStats stats,
+                       const std::string& cover, int64_t first_track) {
         auto* row = Gtk::make_managed<PlaylistRow>();
         row->name = name;
         row->search = display;
+        row->stats = stats;
         row->add_css_class("playlist-row");
         auto* box = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 14);
         auto* cv = Gtk::make_managed<CoverView>(48);
@@ -97,8 +206,9 @@ void PlaylistsTab::rebuild() {
         text->set_hexpand(true);
         auto* title = make_label(display, "playlist-name");
         text->append(*title);
-        text->append(*make_label(tr("playlists.stats", {std::to_string(count), fmt::duration(dur)}),
-                                 "muted"));
+        text->append(*make_label(
+            tr("playlists.stats", {std::to_string(stats.count), fmt::duration(stats.duration)}),
+            "muted"));
         box->append(*text);
         if (!playing_queue.empty() && playing_queue == display) {
             row->add_css_class("playing");
@@ -150,10 +260,11 @@ void PlaylistsTab::rebuild() {
     for (const auto& t : lib.tracks()) {
         all.push_back(t.id);
     }
-    add_row("", tr("playlists.all_songs"), all.size(), lib.total_duration(all), "", 0);
+    add_row("", tr("playlists.all_songs"), {all.size(), lib.total_duration(all)}, "", 0);
     for (const auto& p : lib.playlists()) {
-        add_row(p.name, p.name, p.tracks.size(), lib.total_duration(p.tracks), p.cover,
-                p.tracks.empty() ? 0 : p.tracks.front());
+        const PlaylistStats stats{p.tracks.size(), lib.total_duration(p.tracks), p.created_at,
+                                  p.updated_at};
+        add_row(p.name, p.name, stats, p.cover, p.tracks.empty() ? 0 : p.tracks.front());
     }
     empty_.set_visible(lib.playlists().empty());
 }

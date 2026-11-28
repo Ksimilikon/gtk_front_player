@@ -1,10 +1,12 @@
 // the start tab: every playlist of the library (plus "all songs").
 #pragma once
 
+#include <gtkmm/dropdown.h>
 #include <gtkmm/label.h>
 #include <gtkmm/listbox.h>
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/searchentry.h>
+#include <gtkmm/togglebutton.h>
 
 #include "ui/Tab.hpp"
 
@@ -20,6 +22,8 @@ class PlaylistsTab : public Tab {
    private:
     void rebuild();
     Gtk::SearchEntry search_;
+    Gtk::DropDown sort_;
+    Gtk::ToggleButton reverse_order_;
     Gtk::ScrolledWindow scroll_;
     Gtk::ListBox list_;
     Gtk::Label empty_;

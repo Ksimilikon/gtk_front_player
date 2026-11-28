@@ -51,6 +51,20 @@ QueueTab::QueueTab() {
         }
     });
     scroll_.set_child(list_);
+    drop_on_list(scroll_,
+                 [this](const std::string& payload, const Gtk::ListBoxRow* row, bool after) {
+                     const auto* track = dynamic_cast<const TrackRow*>(row);
+                     const long from = payload_num(payload, "row:");
+                     if (!track || from < 0) {
+                         return false;
+                     }
+                     size_t to = static_cast<size_t>(track->number() - 1) + (after ? 1 : 0);
+                     if (to > static_cast<size_t>(from)) {
+                         --to;
+                     }
+                     defer([from, to] { Player::get().move(static_cast<size_t>(from), to); });
+                     return true;
+                 });
     scroll_.set_vexpand(true);
     append(scroll_);
 
@@ -116,18 +130,6 @@ void QueueTab::rebuild() {
             return items;
         });
         drag_source(*row, [i] { return "row:" + std::to_string(i); });
-        drop_on_row(*row, [this, i](const std::string& payload, bool after) {
-            const long from = payload_num(payload, "row:");
-            if (from < 0) {
-                return false;
-            }
-            size_t to = i + (after ? 1 : 0);
-            if (to > static_cast<size_t>(from)) {
-                --to;
-            }
-            defer([from, to] { Player::get().move(static_cast<size_t>(from), to); });
-            return true;
-        });
         list_.append(*row);
     }
     mark_current();

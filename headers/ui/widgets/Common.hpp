@@ -68,9 +68,8 @@ struct MenuItem {
     std::string css;         // e.g. "destructive"
     bool separator = false;  // draw a separator before the item
 };
-/// a popover closes by itself 0.2 s after the pointer leaves it (coming back
-/// in time keeps it open).
-void autohide_on_leave(Gtk::Popover& pop);
+/// Closes a popover when the pointer leaves it and the area around its opening point.
+void autohide_on_leave(Gtk::Popover& pop, Gtk::Widget& anchor);
 /// shows `items` under `parent` at (x, y) in its coordinates.
 void show_menu(Gtk::Widget& parent, double x, double y, const std::vector<MenuItem>& items);
 /// attaches right-click (and long-press) → `build()` items.

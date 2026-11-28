@@ -118,17 +118,23 @@ EditorTab::EditorTab(std::string name) : key_(key_for(name)), original_(std::mov
     tracks_scroll_.set_child(tracks_list_);
     tracks_scroll_.set_vexpand(true);
     // a drop below the last song (or into an empty playlist) appends.
-    drop_on_area(tracks_scroll_, [this](const std::string& payload) {
-        if (long id = payload_num(payload, "track:"); id > 0) {
-            defer([this, id] { add(id); });
-            return true;
-        }
-        if (long from = payload_num(payload, "row:"); from >= 0) {
-            defer([this, from] { move(static_cast<size_t>(from), tracks_.size()); });
-            return true;
-        }
-        return false;
-    });
+    drop_on_list(
+        tracks_scroll_,
+        [this](const std::string& payload, const Gtk::ListBoxRow* row, bool after) {
+            const auto* track = dynamic_cast<const TrackRow*>(row);
+            const size_t to =
+                track ? static_cast<size_t>(track->number() - 1) + (after ? 1 : 0) : tracks_.size();
+            if (long from = payload_num(payload, "row:"); from >= 0) {
+                defer([this, from, to] { move(static_cast<size_t>(from), to); });
+                return true;
+            }
+            if (long id = payload_num(payload, "track:"); id > 0) {
+                defer([this, id, to] { insert(id, to); });
+                return true;
+            }
+            return false;
+        },
+        true);
     left->append(tracks_scroll_);
     halves->append(*left);
 
@@ -287,18 +293,6 @@ void EditorTab::rebuild_tracks() {
             };
         });
         drag_source(*row, [i] { return "row:" + std::to_string(i); });
-        drop_on_row(*row, [this, i](const std::string& payload, bool after) {
-            const size_t to = i + (after ? 1 : 0);
-            if (long from = payload_num(payload, "row:"); from >= 0) {
-                defer([this, from, to] { move(static_cast<size_t>(from), to); });
-                return true;
-            }
-            if (long id = payload_num(payload, "track:"); id > 0) {
-                defer([this, id, to] { insert(id, to); });
-                return true;
-            }
-            return false;
-        });
         tracks_list_.append(*row);
     }
     defer([this, scroll] { tracks_scroll_.get_vadjustment()->set_value(scroll); });

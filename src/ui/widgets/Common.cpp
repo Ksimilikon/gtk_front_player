@@ -1,16 +1,19 @@
 #include "ui/widgets/Common.hpp"
 
+#include <gdkmm/seat.h>
 #include <giomm/liststore.h>
 #include <glibmm/main.h>
 #include <gtkmm/alertdialog.h>
 #include <gtkmm/button.h>
-#include <gtkmm/eventcontrollermotion.h>
 #include <gtkmm/filedialog.h>
 #include <gtkmm/filefilter.h>
 #include <gtkmm/gestureclick.h>
 #include <gtkmm/gesturelongpress.h>
 #include <gtkmm/separator.h>
 #include <sigc++/adaptors/track_obj.h>
+
+#include <algorithm>
+#include <optional>
 
 #include "core/Covers.hpp"
 #include "i18n/I18n.hpp"
@@ -174,27 +177,130 @@ Gtk::Box* banner(const std::string& text, bool error) {
     return box;
 }
 
-void autohide_on_leave(Gtk::Popover& pop) {
-    auto timer = std::make_shared<sigc::connection>();
-    auto motion = Gtk::EventControllerMotion::create();
-    motion->signal_enter().connect([timer](double, double) { timer->disconnect(); });
-    motion->signal_leave().connect([&pop, timer] {
-        timer->disconnect();
-        *timer = Glib::signal_timeout().connect(sigc::track_obj(
-                                                    [&pop] {
-                                                        pop.popdown();
-                                                        return false;
-                                                    },
-                                                    pop),
-                                                200);
-    });
-    pop.add_controller(motion);
-    pop.signal_closed().connect([timer] { timer->disconnect(); });
+static std::optional<graphene_point_t> pointer_position(Gtk::Widget& widget, Gdk::Device& pointer) {
+    auto* native = gtk_widget_get_native(widget.gobj());
+    if (!native) {
+        return std::nullopt;
+    }
+    auto* target = gtk_native_get_surface(native);
+    double x = 0, y = 0;
+    auto* source = gdk_device_get_surface_at_position(pointer.gobj(), &x, &y);
+    if (!source || !target || !gdk_surface_translate_coordinates(source, target, &x, &y)) {
+        return std::nullopt;
+    }
+    double offset_x = 0, offset_y = 0;
+    gtk_native_get_surface_transform(native, &offset_x, &offset_y);
+    const auto point =
+        GRAPHENE_POINT_INIT(static_cast<float>(x + offset_x), static_cast<float>(y + offset_y));
+    graphene_point_t local;
+    if (!gtk_widget_compute_point(GTK_WIDGET(native), widget.gobj(), &point, &local)) {
+        return std::nullopt;
+    }
+    return local;
 }
 
-void show_menu(Gtk::Widget& parent, double x, double y, const std::vector<MenuItem>& items) {
+static bool pointer_in_menu_zone(Gtk::Popover& pop, Gtk::Widget& anchor, double x, double y,
+                                 Gdk::Device& pointer) {
+    auto* popup_native = GTK_NATIVE(pop.gobj());
+    auto* popup_surface = gtk_native_get_surface(popup_native);
+    auto* anchor_native = gtk_widget_get_native(anchor.gobj());
+    if (!popup_surface || !anchor_native || pop.get_width() == 0) {
+        return false;
+    }
+
+    const auto position = pointer_position(pop, pointer);
+    if (!position) {
+        return false;
+    }
+    if (pop.contains(position->x, position->y)) {
+        return true;
+    }
+
+    const auto click = GRAPHENE_POINT_INIT(static_cast<float>(x), static_cast<float>(y));
+    graphene_point_t native_click;
+    if (!gtk_widget_compute_point(anchor.gobj(), GTK_WIDGET(anchor_native), &click,
+                                  &native_click)) {
+        return false;
+    }
+    double anchor_x = 0, anchor_y = 0;
+    gtk_native_get_surface_transform(anchor_native, &anchor_x, &anchor_y);
+    double click_x = native_click.x - anchor_x;
+    double click_y = native_click.y - anchor_y;
+    auto* anchor_surface = gtk_native_get_surface(anchor_native);
+    if (!anchor_surface ||
+        !gdk_surface_translate_coordinates(anchor_surface, popup_surface, &click_x, &click_y)) {
+        return false;
+    }
+    double popup_x = 0, popup_y = 0;
+    gtk_native_get_surface_transform(popup_native, &popup_x, &popup_y);
+    click_x += popup_x;
+    click_y += popup_y;
+
+    constexpr double kAboveClick = 16;
+    const double width = pop.get_width();
+    const double tolerance = std::min(4.0, width / 2);
+    // Follow the popup horizontally, including when the compositor shifts or flips it.
+    const double left = std::clamp(0.0, click_x - width + tolerance, click_x - tolerance);
+    const double near_edge = std::clamp(click_y, 0.0, static_cast<double>(pop.get_height()));
+    const double top = std::min(near_edge, click_y) - kAboveClick;
+    const double bottom = std::max(near_edge, click_y) + tolerance;
+    return position->x >= left && position->x <= left + width && position->y >= top &&
+           position->y <= bottom;
+}
+
+static sigc::connection watch_menu_zone(Gtk::Popover& pop, Gtk::Widget& anchor, double x, double y,
+                                        Glib::RefPtr<Gdk::Device> pointer, bool armed) {
+    constexpr gint64 kCloseDelay = 200'000;  // microseconds
+    return Glib::signal_timeout().connect(
+        sigc::track_obj(
+            [&pop, &anchor, x, y, pointer = std::move(pointer), armed,
+             outside_since = gint64{0}]() mutable {
+                const gint64 now = g_get_monotonic_time();
+                if (!pop.get_mapped()) {
+                    return false;
+                }
+                if (pointer_in_menu_zone(pop, anchor, x, y, *pointer)) {
+                    armed = true;
+                    outside_since = 0;
+                } else if (!armed) {
+                    return true;
+                } else if (outside_since == 0) {
+                    outside_since = now;
+                } else if (now - outside_since >= kCloseDelay) {
+                    pop.popdown();
+                    return false;
+                }
+                return true;
+            },
+            pop, anchor),
+        40);
+}
+
+void autohide_on_leave(Gtk::Popover& pop, Gtk::Widget& anchor) {
+    auto timer = std::make_shared<sigc::connection>();
+    pop.signal_map().connect(sigc::track_obj(
+        [&pop, &anchor, timer] {
+            auto seat = anchor.get_display()->get_default_seat();
+            auto pointer = seat ? seat->get_pointer() : nullptr;
+            if (!pointer) {
+                return;
+            }
+            const auto click = pointer_position(anchor, *pointer);
+            const bool in_anchor = click && anchor.contains(click->x, click->y);
+            // Keyboard activation can leave the pointer anywhere. Start counting
+            // only after it enters the menu or its opening zone.
+            const double x = in_anchor ? click->x : anchor.get_width() / 2.0;
+            const double y = in_anchor ? click->y : anchor.get_height() / 2.0;
+            *timer = watch_menu_zone(pop, anchor, x, y, std::move(pointer), in_anchor);
+        },
+        pop, anchor));
+    pop.signal_unmap().connect([timer] { timer->disconnect(); });
+}
+
+static Gtk::Popover* make_menu(Gtk::Widget& parent, double x, double y,
+                               const std::vector<MenuItem>& items) {
     if (items.empty()) {
-        return;
+        return nullptr;
     }
     auto* pop = Gtk::make_managed<Gtk::Popover>();
     pop->add_css_class("context-menu");
@@ -226,25 +332,41 @@ void show_menu(Gtk::Widget& parent, double x, double y, const std::vector<MenuIt
         box->append(*b);
     }
     pop->set_child(*box);
-    autohide_on_leave(*pop);
     pop->signal_closed().connect([pop] {
         // deferred: the popover may still be inside its own signal emission.
         Glib::signal_idle().connect_once(sigc::mem_fun(*pop, &Gtk::Widget::unparent));
     });
     parent.signal_unrealize().connect(sigc::track_obj([pop] { pop->unparent(); }, *pop));
-    pop->popup();
+    return pop;
+}
+
+void show_menu(Gtk::Widget& parent, double x, double y, const std::vector<MenuItem>& items) {
+    if (auto* pop = make_menu(parent, x, y, items)) {
+        autohide_on_leave(*pop, parent);
+        pop->popup();
+    }
 }
 
 void on_context_menu(Gtk::Widget& w, std::function<std::vector<MenuItem>()> build) {
     auto click = Gtk::GestureClick::create();
     click->set_button(GDK_BUTTON_SECONDARY);
-    click->signal_pressed().connect(
-        [&w, build](int, double x, double y) { show_menu(w, x, y, build()); });
+    click->signal_pressed().connect([&w, build, click = click.get()](int, double x, double y) {
+        if (auto* pop = make_menu(w, x, y, build())) {
+            if (auto pointer = click->get_current_event_device()) {
+                auto timer = watch_menu_zone(*pop, w, x, y, std::move(pointer), true);
+                pop->signal_unmap().connect([timer]() mutable { timer.disconnect(); });
+            }
+            pop->popup();
+        }
+    });
     w.add_controller(click);
     auto press = Gtk::GestureLongPress::create();
     press->set_touch_only(true);
-    press->signal_pressed().connect(
-        [&w, build](double x, double y) { show_menu(w, x, y, build()); });
+    press->signal_pressed().connect([&w, build](double x, double y) {
+        if (auto* pop = make_menu(w, x, y, build())) {
+            pop->popup();
+        }
+    });
     w.add_controller(press);
 }
 

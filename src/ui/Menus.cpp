@@ -22,7 +22,7 @@ MainMenuButton::MainMenuButton() {
     popover_.add_css_class("context-menu");
     popover_.set_has_arrow(false);
     set_popover(popover_);
-    autohide_on_leave(popover_);
+    autohide_on_leave(popover_, *this);
     // rebuilt every time it opens.
     popover_.signal_show().connect(sigc::mem_fun(*this, &MainMenuButton::rebuild));
     rebuild();
